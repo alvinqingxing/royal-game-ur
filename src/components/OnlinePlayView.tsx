@@ -21,6 +21,7 @@ interface OnlinePlayViewProps {
   onOnlineMatchRecorded?: (stats: StoredStats) => void;
   mobileZoom?: MobileBoardZoom;
   onToggleMobileZoom?: () => void;
+  onInRoomChange?: (inRoom: boolean) => void;
 }
 
 const EMOTES = ['Good luck!', 'Nice move!', 'Oh no!', 'Good game!'];
@@ -32,6 +33,7 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
   onOnlineMatchRecorded,
   mobileZoom = 'fit',
   onToggleMobileZoom,
+  onInRoomChange,
 }) => {
   const mp = useMultiplayer();
   const [isMobileNarrow, setIsMobileNarrow] = useState(
@@ -45,6 +47,10 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
+
+  useEffect(() => {
+    onInRoomChange?.(Boolean(mp.room));
+  }, [mp.room, onInRoomChange]);
 
   const isMobileFit = isMobileNarrow && mobileZoom === 'fit';
   const [displayName, setDisplayName] = useState(() => {
@@ -301,8 +307,9 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
       <div className={`lg:col-span-8 flex flex-col ${isMobileFit ? 'gap-1.5 sm:gap-3' : 'gap-3'}`}>
-        {/* Room top info bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#B4A796]">
+        {/* Room top info bar (hidden in mobile Fit Screen view to maximize board area) */}
+        {!isMobileFit && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#B4A796]">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono font-semibold text-[#ECC36B]">Room {room.code}</span>
             <button
@@ -390,6 +397,7 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* Waiting banner if private room has only 1 player */}
         {room.phase === 'WAITING' && (

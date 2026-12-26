@@ -17,6 +17,7 @@ import { countPieces, formatStepProgress } from '../game/engine';
 import {
   Difficulty,
   FirstPlayerOption,
+  MobileBoardZoom,
   PlayerId,
   PlayMode,
   RulesConfig,
@@ -40,6 +41,9 @@ interface PlayViewProps {
   restartSignal: number;
   initialRoomCode?: string | null;
   isActiveTab: boolean;
+  mobileZoom: MobileBoardZoom;
+  onToggleMobileZoom: () => void;
+  onCanImmersiveFitChange?: (canFit: boolean) => void;
 }
 
 const DIFFICULTY_OPTIONS: Array<{ id: Difficulty; label: string }> = [
@@ -70,8 +74,12 @@ export const PlayView: React.FC<PlayViewProps> = ({
   restartSignal,
   initialRoomCode = null,
   isActiveTab,
+  mobileZoom,
+  onToggleMobileZoom,
+  onCanImmersiveFitChange,
 }) => {
   const [playMode, setPlayMode] = useState<PlayMode>(() => (initialRoomCode ? 'online' : 'ai'));
+  const [onlineInRoom, setOnlineInRoom] = useState(false);
   const [autoFlipLocal, setAutoFlipLocal] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
@@ -191,9 +199,12 @@ export const PlayView: React.FC<PlayViewProps> = ({
     : humanSide === 'dark';
 
   const victoryModalOpen = playMode !== 'online' && game.phase === 'GAME_OVER' && Boolean(game.winner) && !dismissedModal;
-  const isMobileFit = isMobileNarrow && prefs.mobileBoardZoom === 'fit';
-  const toggleMobileZoom = () =>
-    updatePrefs({ mobileBoardZoom: prefs.mobileBoardZoom === 'fit' ? 'large' : 'fit' });
+  const canUseImmersiveFit = playMode !== 'online' || onlineInRoom;
+  const isMobileFit = isMobileNarrow && mobileZoom === 'fit' && canUseImmersiveFit;
+
+  useEffect(() => {
+    onCanImmersiveFitChange?.(canUseImmersiveFit);
+  }, [canUseImmersiveFit, onCanImmersiveFitChange]);
 
   return (
     <div
@@ -203,54 +214,50 @@ export const PlayView: React.FC<PlayViewProps> = ({
     >
       <h1 className="visually-hidden">Play Royal Game of Ur</h1>
 
-      {/* Unified Play Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div
-          className={`grid grid-cols-3 gap-1 rounded-xl bg-[#1A1613] border border-[#312A24] w-full sm:w-auto ${
-            isMobileFit ? 'p-0.5 sm:p-1' : 'p-1'
-          }`}
-        >
-          {MODE_OPTIONS.map((opt) => {
-            const Icon = opt.icon;
-            const active = playMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => switchMode(opt.id)}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  isMobileFit ? 'min-h-[32px] py-1 sm:min-h-[38px] sm:py-1.5' : 'min-h-[38px] py-1.5'
-                } ${
-                  active
-                    ? 'bg-[#D4A446] text-[#14110F] font-semibold'
-                    : 'text-[#B4A796] hover:text-[#F1EAE0]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {playMode !== 'online' && (
-          <div className={`${isMobileFit ? 'hidden sm:flex' : 'flex'} items-center gap-2 text-xs text-[#B4A796]`}>
-            <button
-              type="button"
-              onClick={onOpenRules}
-              className="font-medium text-[#ECC36B] hover:underline whitespace-nowrap cursor-pointer"
-            >
-              {rules.shortName} rules
-            </button>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums font-mono whitespace-nowrap">Turn {game.turnCount}</span>
-            <span aria-hidden="true" className="hidden sm:inline">·</span>
-            <span className="hidden sm:inline whitespace-nowrap">
-              {rules.piecesPerPlayer} pieces · {rules.diceCount} dice{rules.zeroCountsAsFour ? ' (0=4)' : ''}
-            </span>
+      {/* Unified Play Mode Switcher (hidden in mobile Fit Screen view to maximize board area) */}
+      {!isMobileFit && (
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#1A1613] border border-[#312A24] w-full sm:w-auto">
+            {MODE_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const active = playMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => switchMode(opt.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-[#D4A446] text-[#14110F] font-semibold'
+                      : 'text-[#B4A796] hover:text-[#F1EAE0]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
-      </div>
+
+          {playMode !== 'online' && (
+            <div className="flex items-center gap-2 text-xs text-[#B4A796]">
+              <button
+                type="button"
+                onClick={onOpenRules}
+                className="font-medium text-[#ECC36B] hover:underline whitespace-nowrap cursor-pointer"
+              >
+                {rules.shortName} rules
+              </button>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums font-mono whitespace-nowrap">Turn {game.turnCount}</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
+              <span className="hidden sm:inline whitespace-nowrap">
+                {rules.piecesPerPlayer} pieces · {rules.diceCount} dice{rules.zeroCountsAsFour ? ' (0=4)' : ''}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {playMode === 'online' ? (
         <OnlinePlayView
@@ -258,128 +265,112 @@ export const PlayView: React.FC<PlayViewProps> = ({
           onOpenRules={onOpenRules}
           initialRoomCode={initialRoomCode}
           onOnlineMatchRecorded={onMatchRecorded}
-          mobileZoom={prefs.mobileBoardZoom}
-          onToggleMobileZoom={toggleMobileZoom}
+          mobileZoom={mobileZoom}
+          onToggleMobileZoom={onToggleMobileZoom}
+          onInRoomChange={setOnlineInRoom}
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
           {/* Main board stage */}
           <div className={`lg:col-span-8 flex flex-col ${isMobileFit ? 'gap-1.5 sm:gap-3' : 'gap-3'}`}>
-            {/* Compact board toolbar */}
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <div className="font-medium text-[#EDE4D3] truncate flex items-center gap-1.5 min-w-0">
-                <span className="truncate">
-                  {activeLabels[game.currentPlayer] === 'You'
-                    ? 'Your Turn'
-                    : `${activeLabels[game.currentPlayer]}’s Turn`}
-                  {!isMobileFit && ` (${game.currentPlayer === 'light' ? 'Shell Ivory' : 'Lapis'})`}
-                </span>
-                {isMobileFit && (
-                  <button
-                    type="button"
-                    onClick={onOpenRules}
-                    className="text-[11px] font-mono text-[#ECC36B] shrink-0 cursor-pointer"
-                  >
-                    · {rules.shortName} T{game.turnCount}
-                  </button>
-                )}
-              </div>
+            {/* Compact board toolbar (hidden in mobile Fit Screen view to maximize board area) */}
+            {!isMobileFit && (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="font-medium text-[#EDE4D3] truncate flex items-center gap-1.5 min-w-0">
+                  <span className="truncate">
+                    {activeLabels[game.currentPlayer] === 'You'
+                      ? 'Your Turn'
+                      : `${activeLabels[game.currentPlayer]}’s Turn`}{' '}
+                    ({game.currentPlayer === 'light' ? 'Shell Ivory' : 'Lapis'})
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {canMove && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {canMove && (
+                    <button
+                      type="button"
+                      onClick={requestHint}
+                      aria-label="Highlight suggested best move"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
+                        hintMove
+                          ? 'bg-[#D4A446]/20 text-[#ECC36B] border border-[#D4A446]'
+                          : 'bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24]'
+                      }`}
+                    >
+                      <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Hint</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={requestHint}
-                    aria-label="Highlight suggested best move"
-                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      isMobileFit ? 'min-h-[30px]' : 'min-h-[34px]'
-                    } ${
-                      hintMove
-                        ? 'bg-[#D4A446]/20 text-[#ECC36B] border border-[#D4A446]'
+                    onClick={() => setShowPath((s) => !s)}
+                    aria-pressed={showPath}
+                    aria-label="Toggle path numbers"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
+                      showPath
+                        ? 'bg-[#1E4D8C] text-white'
                         : 'bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24]'
                     }`}
                   >
-                    <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Hint</span>
+                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Path</span>
                   </button>
-                )}
 
-                <button
-                  type="button"
-                  onClick={() => setShowPath((s) => !s)}
-                  aria-pressed={showPath}
-                  aria-label="Toggle path numbers"
-                  className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    isMobileFit ? 'min-h-[30px]' : 'min-h-[34px]'
-                  } ${
-                    showPath
-                      ? 'bg-[#1E4D8C] text-white'
-                      : 'bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24]'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Path</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onToggleSound}
-                  aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-                  className={`inline-flex items-center justify-center rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer ${
-                    isMobileFit ? 'w-8 h-8' : 'w-9 h-9'
-                  }`}
-                >
-                  {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!canUndo}
-                  onClick={handleUndo}
-                  aria-label="Undo last move"
-                  className={`inline-flex items-center justify-center rounded-lg bg-[#1E1916] text-[#C9BEAB] border border-[#312A24] transition-colors hover:text-[#F1EAE0] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer ${
-                    isMobileFit ? 'w-8 h-8' : 'w-9 h-9'
-                  }`}
-                >
-                  <Undo2 className="w-4 h-4" />
-                </button>
-
-                {confirmRestart ? (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmRestart(false);
-                        startNewGame();
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#B83B2C] text-white text-xs font-semibold hover:bg-[#D45544] cursor-pointer whitespace-nowrap min-h-[32px]"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmRestart(false)}
-                      className="px-2 py-1 rounded-lg bg-[#2A231E] text-[#C9BEAB] text-xs hover:text-white cursor-pointer whitespace-nowrap min-h-[32px]"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
                   <button
                     type="button"
-                    onClick={() =>
-                      game.turnCount > 1 && !game.winner ? setConfirmRestart(true) : startNewGame()
-                    }
-                    aria-label="Restart match"
-                    className={`inline-flex items-center justify-center rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer ${
-                      isMobileFit ? 'w-8 h-8' : 'w-9 h-9'
-                    }`}
+                    onClick={onToggleSound}
+                    aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                   </button>
-                )}
+
+                  <button
+                    type="button"
+                    disabled={!canUndo}
+                    onClick={handleUndo}
+                    aria-label="Undo last move"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E1916] text-[#C9BEAB] border border-[#312A24] transition-colors hover:text-[#F1EAE0] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Undo2 className="w-4 h-4" />
+                  </button>
+
+                  {confirmRestart ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmRestart(false);
+                          startNewGame();
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#B83B2C] text-white text-xs font-semibold hover:bg-[#D45544] cursor-pointer whitespace-nowrap min-h-[34px]"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRestart(false)}
+                        className="px-2 py-1.5 rounded-lg bg-[#2A231E] text-[#C9BEAB] text-xs hover:text-white cursor-pointer whitespace-nowrap min-h-[34px]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        game.turnCount > 1 && !game.winner ? setConfirmRestart(true) : startNewGame()
+                      }
+                      aria-label="Restart match"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <UrBoard
               pieces={game.pieces}
@@ -400,8 +391,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
               onToggleOrientation={() =>
                 setOrientation((cur) => (cur === 'horizontal' ? 'vertical' : 'horizontal'))
               }
-              mobileZoom={prefs.mobileBoardZoom}
-              onToggleMobileZoom={toggleMobileZoom}
+              mobileZoom={mobileZoom}
+              onToggleMobileZoom={onToggleMobileZoom}
             />
 
             {/* Dice roller & thumb-zone CTA */}

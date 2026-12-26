@@ -186,9 +186,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
           gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
           aspectRatio: '3 / 8',
-          height: 'clamp(236px, calc(100dvh - 364px), 440px)',
-          width: 'auto',
-          maxWidth: '100%',
+          width: 'clamp(108px, calc((100dvh - 196px) * 3 / 8), min(100%, 240px))',
         }
       : {
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -400,124 +398,71 @@ export const UrBoard: React.FC<UrBoardProps> = ({
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/50 pointer-events-none" />
 
-        {isCompactVerticalFit ? (
-          <>
-            {isMobileNarrow && onToggleMobileZoom && (
+        <div className={`relative w-full flex items-center justify-between gap-2 ${isMobileFit ? 'mb-1.5' : 'mb-2'}`}>
+          {tapToConfirm && pendingMove ? (
+            <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-[#26201C]/90 border border-[#D4A446]/60 text-[11px] text-[#F1EAE0]">
+              <span>
+                {pendingMove.isEntry
+                  ? `Enter → ${pendingMove.toStep}`
+                  : pendingMove.isBearOff
+                  ? `Exit ${pendingMove.fromStep}`
+                  : `${pendingMove.fromStep} → ${pendingMove.toStep}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const m = pendingMove;
+                  setPendingMove(null);
+                  onSelectMove(m);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D4A446] text-[#14110F] font-semibold hover:bg-[#ECC36B] cursor-pointer"
+              >
+                <Check className="w-3 h-3" aria-hidden="true" />
+                <span>Confirm</span>
+              </button>
+            </div>
+          ) : isMobileNarrow && onToggleMobileZoom && mobileZoom === 'fit' ? (
+            <button
+              type="button"
+              onClick={onToggleMobileZoom}
+              aria-pressed
+              aria-label="Exit fit screen view and show menus"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[#D4A446]/15 border-[#D4A446]/60 text-[#ECC36B]"
+            >
+              <ZoomIn className="w-3 h-3" aria-hidden="true" />
+              <span>Exit Fit</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-1.5">
+            {isMobileNarrow && onToggleMobileZoom && mobileZoom !== 'fit' && (
               <button
                 type="button"
                 onClick={onToggleMobileZoom}
-                aria-pressed={mobileZoom === 'fit'}
-                aria-label="Zoom in to larger board tiles"
-                className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[#14110F]/85 border-[#D4A446]/60 text-[#ECC36B]"
+                aria-pressed={false}
+                aria-label="Switch to full-screen fit view"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[#14110F]/75 border-[#4A3F35] text-[#D6CBB9] hover:text-[#F1EAE0]"
               >
-                <ZoomIn className="w-3 h-3" aria-hidden="true" />
-                <span>Zoom In</span>
+                <ZoomOut className="w-3 h-3" aria-hidden="true" />
+                <span>Fit Screen</span>
               </button>
             )}
+
             {onToggleOrientation && (
               <button
                 type="button"
                 onClick={onToggleOrientation}
-                aria-label="Switch board to horizontal layout"
-                className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#14110F]/85 border border-[#4A3F35] text-[11px] font-medium text-[#D6CBB9] hover:text-[#F1EAE0] hover:border-[#D4A446]/60 transition-colors cursor-pointer whitespace-nowrap"
+                aria-label={isVertical ? 'Switch board to horizontal layout' : 'Switch board to vertical layout'}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#14110F]/75 border border-[#4A3F35] text-[11px] font-medium text-[#D6CBB9] hover:text-[#F1EAE0] hover:border-[#D4A446]/60 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <RotateCw className="w-3 h-3" aria-hidden="true" />
-                <span>Horizontal</span>
+                <span>{isVertical ? 'Horizontal' : 'Vertical'}</span>
               </button>
             )}
-            {tapToConfirm && pendingMove && (
-              <div className="relative z-20 mb-1.5 inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-[#26201C]/95 border border-[#D4A446]/60 text-[11px] text-[#F1EAE0]">
-                <span>
-                  {pendingMove.isEntry
-                    ? `Enter → ${pendingMove.toStep}`
-                    : pendingMove.isBearOff
-                    ? `Exit ${pendingMove.fromStep}`
-                    : `${pendingMove.fromStep} → ${pendingMove.toStep}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const m = pendingMove;
-                    setPendingMove(null);
-                    onSelectMove(m);
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D4A446] text-[#14110F] font-semibold hover:bg-[#ECC36B] cursor-pointer"
-                >
-                  <Check className="w-3 h-3" aria-hidden="true" />
-                  <span>Confirm</span>
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className={`relative w-full flex items-center justify-between gap-2 ${isMobileFit ? 'mb-1.5' : 'mb-2'}`}>
-            {tapToConfirm && pendingMove ? (
-              <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-[#26201C]/90 border border-[#D4A446]/60 text-[11px] text-[#F1EAE0]">
-                <span>
-                  {pendingMove.isEntry
-                    ? `Enter → ${pendingMove.toStep}`
-                    : pendingMove.isBearOff
-                    ? `Exit ${pendingMove.fromStep}`
-                    : `${pendingMove.fromStep} → ${pendingMove.toStep}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const m = pendingMove;
-                    setPendingMove(null);
-                    onSelectMove(m);
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D4A446] text-[#14110F] font-semibold hover:bg-[#ECC36B] cursor-pointer"
-                >
-                  <Check className="w-3 h-3" aria-hidden="true" />
-                  <span>Confirm</span>
-                </button>
-              </div>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-1.5">
-              {isMobileNarrow && onToggleMobileZoom && (
-                <button
-                  type="button"
-                  onClick={onToggleMobileZoom}
-                  aria-pressed={mobileZoom === 'fit'}
-                  aria-label={mobileZoom === 'fit' ? 'Zoom in to larger board tiles' : 'Zoom out to fit full board on screen'}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    mobileZoom === 'fit'
-                      ? 'bg-[#D4A446]/15 border-[#D4A446]/60 text-[#ECC36B]'
-                      : 'bg-[#14110F]/75 border-[#4A3F35] text-[#D6CBB9] hover:text-[#F1EAE0]'
-                  }`}
-                >
-                  {mobileZoom === 'fit' ? (
-                    <>
-                      <ZoomIn className="w-3 h-3" aria-hidden="true" />
-                      <span>Zoom In</span>
-                    </>
-                  ) : (
-                    <>
-                      <ZoomOut className="w-3 h-3" aria-hidden="true" />
-                      <span>Fit Screen</span>
-                    </>
-                  )}
-                </button>
-              )}
-
-              {onToggleOrientation && (
-                <button
-                  type="button"
-                  onClick={onToggleOrientation}
-                  aria-label={isVertical ? 'Switch board to horizontal layout' : 'Switch board to vertical layout'}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#14110F]/75 border border-[#4A3F35] text-[11px] font-medium text-[#D6CBB9] hover:text-[#F1EAE0] hover:border-[#D4A446]/60 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <RotateCw className="w-3 h-3" aria-hidden="true" />
-                  <span>{isVertical ? 'Horizontal' : 'Vertical'}</span>
-                </button>
-              )}
-            </div>
           </div>
-        )}
+        </div>
 
         <div
           className={`relative mx-auto grid ${isMobileFit ? 'gap-1' : 'gap-1.5 sm:gap-2'} ${
@@ -553,7 +498,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
             <>
               <div
                 style={{ gridColumn: 1, gridRow: '5 / span 2' }}
-                className="flex flex-col items-center justify-between py-0.5 text-[9px] sm:text-[10px] text-[#B4A796]/60 font-mono pointer-events-none"
+                className="flex flex-col items-center justify-between py-0.5 text-[9px] sm:text-[10px] text-[#B4A796]/60 font-mono pointer-events-none whitespace-nowrap"
                 aria-hidden="true"
               >
                 <span>↑ In</span>
@@ -561,7 +506,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               </div>
               <div
                 style={{ gridColumn: 3, gridRow: '5 / span 2' }}
-                className="flex flex-col items-center justify-between py-0.5 text-[9px] sm:text-[10px] text-[#ECC36B]/80 font-mono pointer-events-none"
+                className="flex flex-col items-center justify-between py-0.5 text-[9px] sm:text-[10px] text-[#ECC36B]/80 font-mono pointer-events-none whitespace-nowrap"
                 aria-hidden="true"
               >
                 <span>↑ In</span>
