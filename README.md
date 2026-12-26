@@ -1,5 +1,7 @@
 # Royal Game of Ur
 
+Play live at **[royal-game-ur.com](https://royal-game-ur.com)**.
+
 An interactive web app and Progressive Web App (PWA) for playing and exploring the ancient Mesopotamian **Royal Game of Ur** (c. 2600 BCE), inspired by British Museum board **BM 120834** excavated by Sir Leonard Woolley and deciphered by Dr. Irving Finkel.
 
 ## Features
@@ -56,10 +58,11 @@ npm run dev:worker
 
 ### Deploy to Cloudflare Workers
 
-This repository includes [wrangler.jsonc](wrangler.jsonc) configured for **Cloudflare Workers Static Assets** + **SQLite-backed Durable Objects** (`GameRoom` and `Matchmaker`), which run on the Workers Free plan within free tier limits.
+This repository includes [wrangler.jsonc](wrangler.jsonc) configured for Worker **`royal-game-ur`** with custom domain **`royal-game-ur.com`**, **Cloudflare Workers Static Assets**, and **SQLite-backed Durable Objects** (`GameRoom` and `Matchmaker`), which run on the Workers Free plan within free tier limits.
 
 In Cloudflare Workers Builds, use:
 
+- **Project name:** `royal-game-ur`
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
 - **Preview command:** `npx wrangler preview`

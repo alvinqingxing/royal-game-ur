@@ -1,9 +1,15 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "royal-game-of-ur",
+  "name": "royal-game-ur",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-26",
   "upload_source_maps": true,
+  "routes": [
+    {
+      "pattern": "royal-game-ur.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist/client",
     "not_found_handling": "single-page-application",
