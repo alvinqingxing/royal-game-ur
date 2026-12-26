@@ -7,7 +7,7 @@ An interactive web app and Progressive Web App (PWA) for playing and exploring t
 - **Three Play Modes**
   - **vs Computer**: Three AI levels (`Novice`, `Strategist`, and `Master` powered by 2-ply expectiminimax with transposition caching), plus optional move hints, side selection (Shell Ivory or Lapis Lazuli), and first-turn options.
   - **Pass & Play**: Local two-player mode with customizable names and optional automatic board flipping between turns.
-  - **Online Multiplayer**: Quick Match queue and private rooms with 6-character codes, 1-tap shareable invite links (`?room=CODE`), server-verified cryptographic dice rolls, transient-disconnect seat reservation with session rejoin, forfeit/rematch support, and quick reactions (WebRTC DataChannel with WebSocket fallback).
+  - **Online Multiplayer (Cloudflare Durable Objects)**: Quick Match queue (`Matchmaker` DO) and private rooms (`GameRoom` DO, one isolated SQLite-backed Durable Object per room) with 6-character codes, 1-tap shareable invite links (`?room=CODE`), cryptographic dice rolls, WebSocket Hibernation, 2-minute disconnect seat reservation with session rejoin, resign/rematch support, and quick reactions.
 - **Historical Rulesets & Custom Builder**
   - **Irving Finkel (Standard)** — 7 pieces, 4 dice (`0` skips), exact exit, rosettes grant safety + extra turn.
   - **Quick Match (5-Piece)** — Streamlined Finkel rules for brisk matches.
@@ -33,44 +33,57 @@ An interactive web app and Progressive Web App (PWA) for playing and exploring t
 # Install dependencies
 npm install
 
-# Start the development server (Express + WebSocket + Vite middleware)
+# Fast frontend dev server (AI & Pass & Play)
 npm run dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+# Full-stack local Cloudflare Worker + Durable Objects (includes Online Multiplayer)
+npm run dev:worker
+```
 
 ### Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Run development server with Vite HMR and WebSocket multiplayer on port `3000` (or `PORT`) |
+| `npm run dev` | Run Vite frontend dev server with HMR |
+| `npm run dev:worker` | Build frontend and run local Cloudflare Worker + Durable Objects (`wrangler dev`) |
 | `npm run lint` | Run strict TypeScript typechecking (`tsc --noEmit`) |
-| `npm test` | Run Vitest unit and WebSocket server integration tests |
-| `npm run build` | Build client bundle into `dist/client` and server bundle into `dist/server.js` |
-| `NODE_ENV=production npm start` | Serve the production build and WebSocket server |
+| `npm test` | Run Vitest unit tests (rulesets, engine, AI, multiplayer room logic) |
+| `npm run build` | Build frontend bundle into `dist/client` |
+| `npm run deploy` | Build and deploy Worker, Durable Objects, and Static Assets to Cloudflare |
+| `npm run preview` | Build and publish a Cloudflare Workers Preview |
+| `npm run cf-typegen` | Regenerate `worker-configuration.d.ts` from `wrangler.jsonc` |
 | `npm run clean` | Remove the `dist/` build directory |
 
-### Environment Variables
+### Deploy to Cloudflare Workers
 
-See [.env.example](.env.example). No API keys are required; only an optional `PORT` variable (defaults to `3000`) is used by the server.
+This repository includes [wrangler.jsonc](wrangler.jsonc) configured for **Cloudflare Workers Static Assets** + **SQLite-backed Durable Objects** (`GameRoom` and `Matchmaker`), which run on the Workers Free plan within free tier limits.
+
+In Cloudflare Workers Builds, use:
+
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
+- **Preview command:** `npx wrangler preview`
 
 ## Tech Stack
 
 - **Frontend**: React 19, TypeScript (strict), Tailwind CSS v4, Lucide icons, Vite 8, `vite-plugin-pwa`
-- **Backend**: Node.js, Express, `ws` (WebSockets), shared TypeScript game engine
+- **Backend / Edge**: Cloudflare Workers, Durable Objects (SQLite storage + WebSocket Hibernation API), shared TypeScript game engine
 - **Testing**: Vitest
 
 ## Project Structure
 
 ```text
-├── public/               # Static PWA icons & optimized WebP exhibition/table images
-├── server.ts             # Express static/API server + authoritative WebSocket multiplayer server
+├── public/                 # Static PWA icons & optimized WebP exhibition/table images
+├── worker/
+│   ├── index.ts            # Cloudflare Worker router + GameRoom & Matchmaker Durable Objects
+│   ├── roomLogic.ts        # Shared authoritative multiplayer room state transitions
+│   └── __tests__/          # Room state machine unit tests
 ├── src/
-│   ├── components/       # Board, Dice, Play, Online, Tutorial, History, Rules, Stats, ModalDialog
-│   ├── game/             # Shared pure TypeScript engine, rulesets, AI, audio, storage, lore, tutorials
-│   ├── hooks/            # useLocalGame, useMultiplayer, useOnlineStatus, usePWAInstall
-│   └── __tests__/        # WebSocket multiplayer integration tests
-└── vite.config.ts        # Vite + PWA build config (outputs client to dist/client)
+│   ├── components/         # Board, Dice, Play, Online, Tutorial, History, Rules, Stats, ModalDialog
+│   ├── game/               # Shared pure TypeScript engine, rulesets, AI, audio, storage, lore, tutorials
+│   └── hooks/              # useLocalGame, useMultiplayer, useOnlineStatus, usePWAInstall
+├── wrangler.jsonc          # Cloudflare Workers, Static Assets, and Durable Objects config
+└── vite.config.ts          # Vite + PWA build config (outputs client to dist/client)
 ```
 
 ## License

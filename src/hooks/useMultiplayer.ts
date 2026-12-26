@@ -48,6 +48,20 @@ const RTC_CONFIG: RTCConfiguration = {
 const SESSION_KEY = 'ur_online_session_v1';
 const CONNECT_TIMEOUT_MS = 6500;
 
+function readSavedSession(): { code: string; token: string } | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { code?: string; token?: string };
+    if (parsed.code && parsed.token) {
+      return { code: parsed.code, token: parsed.token };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export function useMultiplayer() {
   const [wsConnected, setWsConnected] = useState(false);
   const [transport, setTransport] = useState<ConnectionTransport>('disconnected');
@@ -58,11 +72,11 @@ export function useMultiplayer() {
   const [lastEmote, setLastEmote] = useState<{ from: string; text: string; id: number } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const wsPathRef = useRef<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const connectTimeoutRef = useRef<number | null>(null);
-  const pendingActionRef = useRef<Record<string, unknown> | null>(null);
   const icePendingRef = useRef<RTCIceCandidateInit[]>([]);
   const mountedRef = useRef(true);
   const p2pStartedForCodeRef = useRef<string | null>(null);
@@ -100,6 +114,27 @@ export function useMultiplayer() {
     icePendingRef.current = [];
     p2pStartedForCodeRef.current = null;
   }, []);
+
+  const closeSocket = useCallback(() => {
+    clearConnectTimeout();
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (wsRef.current) {
+      wsRef.current.onopen = null;
+      wsRef.current.onmessage = null;
+      wsRef.current.onclose = null;
+      try {
+        wsRef.current.close();
+      } catch {
+        // ignore
+      }
+      wsRef.current = null;
+    }
+    wsPathRef.current = null;
+    setWsConnected(false);
+  }, [clearConnectTimeout]);
 
   const sendWs = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;
@@ -189,250 +224,259 @@ export function useMultiplayer() {
     }
   }, [ensurePeerConnection, attachDataChannel, sendWs]);
 
-  const connect = useCallback(() => {
-    if (
-      wsRef.current &&
-      (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)
-    ) {
-      return;
-    }
-
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      pendingActionRef.current = null;
-      setTransport('disconnected');
-      setErrorMsg('You are offline. Online multiplayer requires an internet connection.');
-      return;
-    }
-
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
-    setTransport('connecting');
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
-
-    clearConnectTimeout();
-    connectTimeoutRef.current = window.setTimeout(() => {
-      if (!mountedRef.current) return;
-      if (ws.readyState !== WebSocket.OPEN) {
-        pendingActionRef.current = null;
-        try {
-          ws.close();
-        } catch {
-          // ignore
-        }
-        setTransport('disconnected');
-        setErrorMsg('Unable to reach the multiplayer server. Please try again.');
-      }
-    }, CONNECT_TIMEOUT_MS);
-
-    ws.onopen = () => {
-      clearConnectTimeout();
-      if (!mountedRef.current) return;
-      setWsConnected(true);
-      setTransport(dcRef.current?.readyState === 'open' ? 'p2p' : 'relay');
+  const openEndpoint = useCallback(
+    (wsPath: string, initialPayload: Record<string, unknown>) => {
       setErrorMsg(null);
 
-      // Dispatch any queued lobby action immediately; otherwise attempt session rejoin
-      if (pendingActionRef.current) {
-        const queued = pendingActionRef.current;
-        pendingActionRef.current = null;
-        ws.send(JSON.stringify(queued));
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setTransport('disconnected');
+        setErrorMsg('You are offline. Online multiplayer requires an internet connection.');
         return;
       }
 
-      try {
-        const saved = sessionStorage.getItem(SESSION_KEY);
-        if (saved) {
-          const { code, token } = JSON.parse(saved) as { code?: string; token?: string };
-          if (code && token) {
-            ws.send(JSON.stringify({ type: 'room:rejoin', code, token }));
-          }
-        }
-      } catch {
-        // ignore
-      }
-    };
+      closeSocket();
 
-    ws.onmessage = async (event) => {
-      if (!mountedRef.current) return;
-      let msg: Record<string, unknown>;
-      try {
-        msg = JSON.parse(String(event.data)) as Record<string, unknown>;
-      } catch {
-        return;
-      }
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}${wsPath}`;
+      setTransport('connecting');
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+      wsPathRef.current = wsPath;
 
-      const type = String(msg.type || '');
-
-      if (type === 'error') {
-        const message = typeof msg.message === 'string' ? msg.message : 'Connection issue.';
-        setErrorMsg(message);
-        if (message.includes('expired') || message.includes('could not be restored')) {
-          sessionStorage.removeItem(SESSION_KEY);
-        }
-        return;
-      }
-
-      if (type === 'queue:waiting') {
-        setInQueue(true);
-        setQueueCount(Number(msg.count) || 1);
-        setErrorMsg(null);
-        return;
-      }
-
-      if (type === 'queue:left') {
-        setInQueue(false);
-        return;
-      }
-
-      if (type === 'match:emote') {
-        if (typeof msg.from === 'string' && typeof msg.text === 'string') {
-          setLastEmote({ from: msg.from.slice(0, 18), text: msg.text.slice(0, 40), id: Date.now() });
-        }
-        return;
-      }
-
-      if (type === 'room:joined') {
-        setInQueue(false);
-        setErrorMsg(null);
-        const code = String(msg.code || '');
-        const token = String(msg.token || '');
-        const state = msg.state as OnlineRoomState;
-        try {
-          sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, token }));
-        } catch {
-          // ignore
-        }
-        setRoom(state);
-        if (state.isInitiator && p2pStartedForCodeRef.current !== state.code) {
-          p2pStartedForCodeRef.current = state.code;
-          void initiateP2P();
-        }
-        return;
-      }
-
-      if (type === 'room:state') {
-        const state = msg.state as OnlineRoomState;
-        setRoom(state);
-        if (state.isInitiator && p2pStartedForCodeRef.current !== state.code) {
-          p2pStartedForCodeRef.current = state.code;
-          void initiateP2P();
-        }
-        return;
-      }
-
-      // WebRTC P2P signaling handlers
-      if (type === 'rtc:offer') {
-        const pc = ensurePeerConnection();
-        if (!pc) return;
-        try {
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.payload as RTCSessionDescriptionInit));
-          await flushPendingIce(pc);
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          sendWs({ type: 'rtc:answer', payload: answer });
-        } catch {
-          if (wsRef.current?.readyState === WebSocket.OPEN) setTransport('relay');
-        }
-        return;
-      }
-
-      if (type === 'rtc:answer') {
-        const pc = pcRef.current;
-        if (!pc) return;
-        try {
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.payload as RTCSessionDescriptionInit));
-          await flushPendingIce(pc);
-        } catch {
-          if (wsRef.current?.readyState === WebSocket.OPEN) setTransport('relay');
-        }
-        return;
-      }
-
-      if (type === 'rtc:ice') {
-        const pc = pcRef.current;
-        const candidate = msg.payload as RTCIceCandidateInit;
-        if (pc && pc.remoteDescription) {
+      let opened = false;
+      connectTimeoutRef.current = window.setTimeout(() => {
+        if (!mountedRef.current || wsRef.current !== ws) return;
+        if (ws.readyState !== WebSocket.OPEN) {
           try {
-            await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            ws.close();
           } catch {
             // ignore
           }
-        } else {
-          icePendingRef.current.push(candidate);
+          setTransport('disconnected');
+          setErrorMsg('Unable to reach the multiplayer server. Please try again.');
         }
-      }
-    };
+      }, CONNECT_TIMEOUT_MS);
 
-    ws.onclose = () => {
-      clearConnectTimeout();
-      if (!mountedRef.current) return;
-      setWsConnected(false);
-      setInQueue(false);
-      // Gameplay requires WebSocket; never report P2P when WS is down
-      setTransport('disconnected');
-      // Only auto-reconnect if user has an active session saved
-      const hasSession = Boolean(sessionStorage.getItem(SESSION_KEY));
-      if (hasSession && reconnectTimerRef.current === null) {
-        reconnectTimerRef.current = window.setTimeout(() => {
-          reconnectTimerRef.current = null;
-          connect();
-        }, 2500);
-      }
-    };
-  }, [clearConnectTimeout, ensurePeerConnection, flushPendingIce, initiateP2P, sendWs]);
+      ws.onopen = () => {
+        opened = true;
+        clearConnectTimeout();
+        if (!mountedRef.current || wsRef.current !== ws) return;
+        setWsConnected(true);
+        setTransport(dcRef.current?.readyState === 'open' ? 'p2p' : 'relay');
+        setErrorMsg(null);
+        ws.send(JSON.stringify(initialPayload));
+      };
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      clearConnectTimeout();
-      if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
-      pendingActionRef.current = null;
-      closePeerConnection();
-      if (wsRef.current) {
-        wsRef.current.onclose = null;
-        wsRef.current.close();
-        wsRef.current = null;
-      }
-    };
-  }, [clearConnectTimeout, closePeerConnection]);
+      ws.onmessage = async (event) => {
+        if (!mountedRef.current || wsRef.current !== ws) return;
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(String(event.data)) as Record<string, unknown>;
+        } catch {
+          return;
+        }
 
-  const sendOrQueue = useCallback(
-    (payload: Record<string, unknown>) => {
-      setErrorMsg(null);
-      if (sendWs(payload)) return;
-      pendingActionRef.current = payload;
-      connect();
+        const type = String(msg.type || '');
+
+        if (type === 'error') {
+          const message = typeof msg.message === 'string' ? msg.message : 'Connection issue.';
+          setErrorMsg(message);
+          if (
+            message.includes('expired') ||
+            message.includes('could not be restored') ||
+            message.includes('not found')
+          ) {
+            sessionStorage.removeItem(SESSION_KEY);
+          }
+          return;
+        }
+
+        if (type === 'queue:waiting') {
+          setInQueue(true);
+          setQueueCount(Number(msg.count) || 1);
+          setErrorMsg(null);
+          return;
+        }
+
+        if (type === 'queue:left') {
+          setInQueue(false);
+          return;
+        }
+
+        if (type === 'queue:matched') {
+          const code = String(msg.code || '');
+          const token = String(msg.token || '');
+          if (code && token) {
+            setInQueue(false);
+            try {
+              sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, token }));
+            } catch {
+              // ignore
+            }
+            // Transition directly into the dedicated GameRoom Durable Object
+            openEndpoint(`/ws/room/${code}`, { type: 'room:rejoin', code, token });
+          }
+          return;
+        }
+
+        if (type === 'match:emote') {
+          if (typeof msg.from === 'string' && typeof msg.text === 'string') {
+            setLastEmote({ from: msg.from.slice(0, 18), text: msg.text.slice(0, 40), id: Date.now() });
+          }
+          return;
+        }
+
+        if (type === 'room:joined') {
+          setInQueue(false);
+          setErrorMsg(null);
+          const code = String(msg.code || '');
+          const token = String(msg.token || '');
+          const state = msg.state as OnlineRoomState;
+          try {
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, token }));
+          } catch {
+            // ignore
+          }
+          setRoom(state);
+          if (state.isInitiator && p2pStartedForCodeRef.current !== state.code) {
+            p2pStartedForCodeRef.current = state.code;
+            void initiateP2P();
+          }
+          return;
+        }
+
+        if (type === 'room:state') {
+          const state = msg.state as OnlineRoomState;
+          setRoom(state);
+          if (state.isInitiator && p2pStartedForCodeRef.current !== state.code) {
+            p2pStartedForCodeRef.current = state.code;
+            void initiateP2P();
+          }
+          return;
+        }
+
+        // WebRTC P2P signaling handlers
+        if (type === 'rtc:offer') {
+          const pc = ensurePeerConnection();
+          if (!pc) return;
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.payload as RTCSessionDescriptionInit));
+            await flushPendingIce(pc);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendWs({ type: 'rtc:answer', payload: answer });
+          } catch {
+            if (wsRef.current?.readyState === WebSocket.OPEN) setTransport('relay');
+          }
+          return;
+        }
+
+        if (type === 'rtc:answer') {
+          const pc = pcRef.current;
+          if (!pc) return;
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.payload as RTCSessionDescriptionInit));
+            await flushPendingIce(pc);
+          } catch {
+            if (wsRef.current?.readyState === WebSocket.OPEN) setTransport('relay');
+          }
+          return;
+        }
+
+        if (type === 'rtc:ice') {
+          const pc = pcRef.current;
+          const candidate = msg.payload as RTCIceCandidateInit;
+          if (pc && pc.remoteDescription) {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch {
+              // ignore
+            }
+          } else {
+            icePendingRef.current.push(candidate);
+          }
+        }
+      };
+
+      ws.onclose = () => {
+        clearConnectTimeout();
+        if (!mountedRef.current || wsRef.current !== ws) return;
+        setWsConnected(false);
+        setInQueue(false);
+        setTransport('disconnected');
+
+        if (!opened) {
+          setErrorMsg(
+            'Unable to connect to the multiplayer WebSocket server. Please check your connection or try again.',
+          );
+          return;
+        }
+
+        // Auto-rejoin saved room session if disconnected unexpectedly
+        const saved = readSavedSession();
+        if (saved && reconnectTimerRef.current === null) {
+          reconnectTimerRef.current = window.setTimeout(() => {
+            reconnectTimerRef.current = null;
+            openEndpoint(`/ws/room/${saved.code}`, {
+              type: 'room:rejoin',
+              code: saved.code,
+              token: saved.token,
+            });
+          }, 2200);
+        }
+      };
     },
-    [connect, sendWs],
+    [clearConnectTimeout, closeSocket, ensurePeerConnection, flushPendingIce, initiateP2P, sendWs],
   );
 
+  // Attempt automatic session restore on mount if a room session was active
+  useEffect(() => {
+    mountedRef.current = true;
+    const saved = readSavedSession();
+    if (saved) {
+      openEndpoint(`/ws/room/${saved.code}`, {
+        type: 'room:rejoin',
+        code: saved.code,
+        token: saved.token,
+      });
+    }
+    return () => {
+      mountedRef.current = false;
+      closePeerConnection();
+      closeSocket();
+    };
+  }, [closePeerConnection, closeSocket, openEndpoint]);
+
   const createRoom = (name: string, rules: RulesConfig) => {
-    sendOrQueue({ type: 'room:create', name, rules });
+    closePeerConnection();
+    openEndpoint('/ws/room/new', { type: 'room:create', name, rules });
   };
 
   const joinRoom = (code: string, name: string) => {
-    sendOrQueue({ type: 'room:join', code: code.trim().toUpperCase(), name });
+    const cleanCode = code.trim().toUpperCase();
+    closePeerConnection();
+    openEndpoint(`/ws/room/${cleanCode}`, { type: 'room:join', code: cleanCode, name });
   };
 
   const joinQuickQueue = (name: string, rules: RulesConfig) => {
-    sendOrQueue({ type: 'queue:join', name, rules });
+    closePeerConnection();
+    openEndpoint('/ws/queue', { type: 'queue:join', name, rules });
   };
 
   const leaveQueue = () => {
-    pendingActionRef.current = null;
     sendWs({ type: 'queue:leave' });
     setInQueue(false);
+    closeSocket();
+    setTransport('disconnected');
   };
 
   const leaveRoom = () => {
-    pendingActionRef.current = null;
     sendWs({ type: 'room:leave' });
     sessionStorage.removeItem(SESSION_KEY);
     closePeerConnection();
+    closeSocket();
     setRoom(null);
-    setTransport(wsRef.current?.readyState === WebSocket.OPEN ? 'relay' : 'disconnected');
+    setTransport('disconnected');
   };
 
   const rollDice = () => sendWs({ type: 'match:roll' });
@@ -460,7 +504,6 @@ export function useMultiplayer() {
   };
 
   return {
-    connect,
     wsConnected,
     transport,
     inQueue,

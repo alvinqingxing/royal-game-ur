@@ -3,6 +3,8 @@ dist/
 build/
 coverage/
 .vite/
+.wrangler/
+.dev.vars*
 *.log
 npm-debug.log*
 .env
