@@ -19,6 +19,10 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
   html,
   body {
     background-color: #14110f;

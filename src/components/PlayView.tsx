@@ -78,6 +78,17 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const [orientation, setOrientation] = useState<'auto' | 'horizontal' | 'vertical'>('auto');
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [dismissedModal, setDismissedModal] = useState(false);
+  const [isMobileNarrow, setIsMobileNarrow] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobileNarrow(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   const {
     game,
@@ -180,14 +191,25 @@ export const PlayView: React.FC<PlayViewProps> = ({
     : humanSide === 'dark';
 
   const victoryModalOpen = playMode !== 'online' && game.phase === 'GAME_OVER' && Boolean(game.winner) && !dismissedModal;
+  const isMobileFit = isMobileNarrow && prefs.mobileBoardZoom === 'fit';
+  const toggleMobileZoom = () =>
+    updatePrefs({ mobileBoardZoom: prefs.mobileBoardZoom === 'fit' ? 'large' : 'fit' });
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-4">
+    <div
+      className={`w-full max-w-6xl mx-auto ${
+        isMobileFit ? 'px-2.5 sm:px-6 py-1.5 sm:py-5 space-y-1.5 sm:space-y-4' : 'px-3 sm:px-6 py-3 sm:py-5 space-y-4'
+      }`}
+    >
       <h1 className="visually-hidden">Play Royal Game of Ur</h1>
 
       {/* Unified Play Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#1A1613] border border-[#312A24] w-full sm:w-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div
+          className={`grid grid-cols-3 gap-1 rounded-xl bg-[#1A1613] border border-[#312A24] w-full sm:w-auto ${
+            isMobileFit ? 'p-0.5 sm:p-1' : 'p-1'
+          }`}
+        >
           {MODE_OPTIONS.map((opt) => {
             const Icon = opt.icon;
             const active = playMode === opt.id;
@@ -196,7 +218,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => switchMode(opt.id)}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  isMobileFit ? 'min-h-[32px] py-1 sm:min-h-[38px] sm:py-1.5' : 'min-h-[38px] py-1.5'
+                } ${
                   active
                     ? 'bg-[#D4A446] text-[#14110F] font-semibold'
                     : 'text-[#B4A796] hover:text-[#F1EAE0]'
@@ -210,7 +234,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
         </div>
 
         {playMode !== 'online' && (
-          <div className="flex items-center gap-2 text-xs text-[#B4A796]">
+          <div className={`${isMobileFit ? 'hidden sm:flex' : 'flex'} items-center gap-2 text-xs text-[#B4A796]`}>
             <button
               type="button"
               onClick={onOpenRules}
@@ -234,27 +258,42 @@ export const PlayView: React.FC<PlayViewProps> = ({
           onOpenRules={onOpenRules}
           initialRoomCode={initialRoomCode}
           onOnlineMatchRecorded={onMatchRecorded}
+          mobileZoom={prefs.mobileBoardZoom}
+          onToggleMobileZoom={toggleMobileZoom}
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
           {/* Main board stage */}
-          <div className="lg:col-span-8 flex flex-col gap-3">
+          <div className={`lg:col-span-8 flex flex-col ${isMobileFit ? 'gap-1.5 sm:gap-3' : 'gap-3'}`}>
             {/* Compact board toolbar */}
             <div className="flex items-center justify-between gap-2 text-xs">
-              <div className="font-medium text-[#EDE4D3] truncate">
-                {activeLabels[game.currentPlayer] === 'You'
-                  ? 'Your Turn'
-                  : `${activeLabels[game.currentPlayer]}’s Turn`}{' '}
-                ({game.currentPlayer === 'light' ? 'Shell Ivory' : 'Lapis'})
+              <div className="font-medium text-[#EDE4D3] truncate flex items-center gap-1.5 min-w-0">
+                <span className="truncate">
+                  {activeLabels[game.currentPlayer] === 'You'
+                    ? 'Your Turn'
+                    : `${activeLabels[game.currentPlayer]}’s Turn`}
+                  {!isMobileFit && ` (${game.currentPlayer === 'light' ? 'Shell Ivory' : 'Lapis'})`}
+                </span>
+                {isMobileFit && (
+                  <button
+                    type="button"
+                    onClick={onOpenRules}
+                    className="text-[11px] font-mono text-[#ECC36B] shrink-0 cursor-pointer"
+                  >
+                    · {rules.shortName} T{game.turnCount}
+                  </button>
+                )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {canMove && (
                   <button
                     type="button"
                     onClick={requestHint}
                     aria-label="Highlight suggested best move"
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
+                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      isMobileFit ? 'min-h-[30px]' : 'min-h-[34px]'
+                    } ${
                       hintMove
                         ? 'bg-[#D4A446]/20 text-[#ECC36B] border border-[#D4A446]'
                         : 'bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24]'
@@ -269,7 +308,10 @@ export const PlayView: React.FC<PlayViewProps> = ({
                   type="button"
                   onClick={() => setShowPath((s) => !s)}
                   aria-pressed={showPath}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
+                  aria-label="Toggle path numbers"
+                  className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    isMobileFit ? 'min-h-[30px]' : 'min-h-[34px]'
+                  } ${
                     showPath
                       ? 'bg-[#1E4D8C] text-white'
                       : 'bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24]'
@@ -283,7 +325,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
                   type="button"
                   onClick={onToggleSound}
                   aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer"
+                  className={`inline-flex items-center justify-center rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer ${
+                    isMobileFit ? 'w-8 h-8' : 'w-9 h-9'
+                  }`}
                 >
                   {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                 </button>
@@ -293,7 +337,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
                   disabled={!canUndo}
                   onClick={handleUndo}
                   aria-label="Undo last move"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E1916] text-[#C9BEAB] border border-[#312A24] transition-colors hover:text-[#F1EAE0] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                  className={`inline-flex items-center justify-center rounded-lg bg-[#1E1916] text-[#C9BEAB] border border-[#312A24] transition-colors hover:text-[#F1EAE0] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer ${
+                    isMobileFit ? 'w-8 h-8' : 'w-9 h-9'
+                  }`}
                 >
                   <Undo2 className="w-4 h-4" />
                 </button>
@@ -306,14 +352,14 @@ export const PlayView: React.FC<PlayViewProps> = ({
                         setConfirmRestart(false);
                         startNewGame();
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#B83B2C] text-white text-xs font-semibold hover:bg-[#D45544] cursor-pointer whitespace-nowrap min-h-[34px]"
+                      className="px-2.5 py-1 rounded-lg bg-[#B83B2C] text-white text-xs font-semibold hover:bg-[#D45544] cursor-pointer whitespace-nowrap min-h-[32px]"
                     >
                       Confirm
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmRestart(false)}
-                      className="px-2 py-1.5 rounded-lg bg-[#2A231E] text-[#C9BEAB] text-xs hover:text-white cursor-pointer whitespace-nowrap min-h-[34px]"
+                      className="px-2 py-1 rounded-lg bg-[#2A231E] text-[#C9BEAB] text-xs hover:text-white cursor-pointer whitespace-nowrap min-h-[32px]"
                     >
                       Cancel
                     </button>
@@ -325,7 +371,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
                       game.turnCount > 1 && !game.winner ? setConfirmRestart(true) : startNewGame()
                     }
                     aria-label="Restart match"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer"
+                    className={`inline-flex items-center justify-center rounded-lg bg-[#1E1916] text-[#C9BEAB] hover:text-[#F1EAE0] border border-[#312A24] transition-colors cursor-pointer ${
+                      isMobileFit ? 'w-8 h-8' : 'w-9 h-9'
+                    }`}
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
@@ -352,63 +400,120 @@ export const PlayView: React.FC<PlayViewProps> = ({
               onToggleOrientation={() =>
                 setOrientation((cur) => (cur === 'horizontal' ? 'vertical' : 'horizontal'))
               }
+              mobileZoom={prefs.mobileBoardZoom}
+              onToggleMobileZoom={toggleMobileZoom}
             />
 
             {/* Dice roller & thumb-zone CTA */}
-            <div className="rounded-2xl bg-[#1E1916] border border-[#362E27] p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3.5">
-              <div className="flex flex-col items-center sm:items-start gap-2 w-full sm:w-auto">
-                <TetrahedralDice
-                  faces={game.diceFaces}
-                  rolling={game.phase === 'ROLLING'}
-                  zeroCountsAsFour={rules.zeroCountsAsFour}
-                  rawRoll={game.rawRoll}
-                  effectiveRoll={game.effectiveRoll}
-                />
+            {isMobileFit ? (
+              <div className="rounded-xl bg-[#1E1916] border border-[#362E27] px-2.5 py-2 flex flex-col gap-1.5">
                 <p
                   role="status"
                   aria-live="polite"
-                  className="text-xs sm:text-sm text-[#D6CBB9] text-center sm:text-left leading-snug"
+                  className="text-[11px] text-[#D6CBB9] text-center leading-tight truncate"
                 >
                   {game.statusMessage}
                 </p>
+                <div className="flex items-center justify-between gap-2">
+                  <TetrahedralDice
+                    faces={game.diceFaces}
+                    rolling={game.phase === 'ROLLING'}
+                    zeroCountsAsFour={rules.zeroCountsAsFour}
+                    rawRoll={game.rawRoll}
+                    effectiveRoll={game.effectiveRoll}
+                    compact
+                  />
+                  {game.phase === 'GAME_OVER' ? (
+                    <button
+                      type="button"
+                      onClick={() => startNewGame()}
+                      className="min-h-[42px] px-4 py-1.5 rounded-xl bg-[#D4A446] text-[#14110F] font-semibold text-xs hover:bg-[#ECC36B] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Play Again
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canRoll}
+                      onClick={() => triggerRoll(game.currentPlayer)}
+                      className={`min-h-[42px] px-4 py-1.5 rounded-xl inline-flex items-center justify-center gap-1.5 font-semibold text-xs transition-all whitespace-nowrap shrink-0 ${
+                        canRoll
+                          ? 'bg-[#D4A446] text-[#14110F] hover:bg-[#ECC36B] active:scale-[0.98] cursor-pointer shadow-md'
+                          : 'bg-[#2A231E] text-[#8E8274] border border-[#3B322A] cursor-not-allowed'
+                      }`}
+                    >
+                      <Dices className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {!humanTurn
+                          ? 'CPU Turn'
+                          : game.phase === 'SELECT_MOVE'
+                          ? 'Move'
+                          : game.phase === 'ROLLING'
+                          ? 'Rolling...'
+                          : isLocal
+                          ? `${activeLabels[game.currentPlayer]} Roll`
+                          : 'Roll Dice'}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
+            ) : (
+              <div className="rounded-2xl bg-[#1E1916] border border-[#362E27] p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3.5">
+                <div className="flex flex-col items-center sm:items-start gap-2 w-full sm:w-auto">
+                  <TetrahedralDice
+                    faces={game.diceFaces}
+                    rolling={game.phase === 'ROLLING'}
+                    zeroCountsAsFour={rules.zeroCountsAsFour}
+                    rawRoll={game.rawRoll}
+                    effectiveRoll={game.effectiveRoll}
+                  />
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="text-xs sm:text-sm text-[#D6CBB9] text-center sm:text-left leading-snug"
+                  >
+                    {game.statusMessage}
+                  </p>
+                </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                {game.phase === 'GAME_OVER' ? (
-                  <button
-                    type="button"
-                    onClick={() => startNewGame()}
-                    className="w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-xl bg-[#D4A446] text-[#14110F] font-semibold text-sm hover:bg-[#ECC36B] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    Play Again
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!canRoll}
-                    onClick={() => triggerRoll(game.currentPlayer)}
-                    className={`w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-xl inline-flex items-center justify-center gap-2 font-semibold text-sm transition-all whitespace-nowrap ${
-                      canRoll
-                        ? 'bg-[#D4A446] text-[#14110F] hover:bg-[#ECC36B] active:scale-[0.98] cursor-pointer shadow-md'
-                        : 'bg-[#2A231E] text-[#8E8274] border border-[#3B322A] cursor-not-allowed'
-                    }`}
-                  >
-                    <Dices className="w-4 h-4" aria-hidden="true" />
-                    <span>
-                      {!humanTurn
-                        ? 'Computer Turn'
-                        : game.phase === 'SELECT_MOVE'
-                        ? 'Choose a Move'
-                        : game.phase === 'ROLLING'
-                        ? 'Rolling...'
-                        : isLocal
-                        ? `${activeLabels[game.currentPlayer]} Roll`
-                        : 'Roll Dice'}
-                    </span>
-                  </button>
-                )}
+                <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                  {game.phase === 'GAME_OVER' ? (
+                    <button
+                      type="button"
+                      onClick={() => startNewGame()}
+                      className="w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-xl bg-[#D4A446] text-[#14110F] font-semibold text-sm hover:bg-[#ECC36B] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      Play Again
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canRoll}
+                      onClick={() => triggerRoll(game.currentPlayer)}
+                      className={`w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-xl inline-flex items-center justify-center gap-2 font-semibold text-sm transition-all whitespace-nowrap ${
+                        canRoll
+                          ? 'bg-[#D4A446] text-[#14110F] hover:bg-[#ECC36B] active:scale-[0.98] cursor-pointer shadow-md'
+                          : 'bg-[#2A231E] text-[#8E8274] border border-[#3B322A] cursor-not-allowed'
+                      }`}
+                    >
+                      <Dices className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {!humanTurn
+                          ? 'Computer Turn'
+                          : game.phase === 'SELECT_MOVE'
+                          ? 'Choose a Move'
+                          : game.phase === 'ROLLING'
+                          ? 'Rolling...'
+                          : isLocal
+                          ? `${activeLabels[game.currentPlayer]} Roll`
+                          : 'Roll Dice'}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <p className="hidden md:block text-[11px] text-[#7D7265] px-1">
               Keyboard shortcuts: <kbd className="font-mono text-[#B4A796]">Space</kbd> to roll ·{' '}

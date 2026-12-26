@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, RotateCw } from 'lucide-react';
+import { ArrowRight, Check, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { getIntermediatePathCoords } from '../game/engine';
 import {
   BOARD_TILES,
@@ -8,7 +8,7 @@ import {
   PLAYER_PATHS,
   stepToCoord,
 } from '../game/rulesets';
-import { Coord, LastMoveInfo, MoveOption, PlayerId } from '../game/types';
+import { Coord, LastMoveInfo, MobileBoardZoom, MoveOption, PlayerId } from '../game/types';
 import { GameTokenSVG, TileInlaySVG } from './UrIcons';
 
 interface UrBoardProps {
@@ -17,7 +17,7 @@ interface UrBoardProps {
   currentPlayer: PlayerId;
   activeControlPlayer?: PlayerId; // Which human seat can click pieces right now (defaults to 'light')
   playerLabels?: Record<PlayerId, string>; // Optional custom labels (e.g. player names)
-  flipped?: boolean; // Rotates visual perspective so dark sits at the bottom
+  flipped?: boolean; // Rotates visual perspective so dark sits at the bottom (horizontal) or right (vertical)
   legalMoves: MoveOption[];
   interactive: boolean;
   onSelectMove: (move: MoveOption) => void;
@@ -34,6 +34,8 @@ interface UrBoardProps {
   } | null;
   orientationOverride?: 'auto' | 'horizontal' | 'vertical';
   onToggleOrientation?: () => void;
+  mobileZoom?: MobileBoardZoom;
+  onToggleMobileZoom?: () => void;
 }
 
 function getOccupant(
@@ -78,6 +80,8 @@ export const UrBoard: React.FC<UrBoardProps> = ({
   lastEvent = null,
   orientationOverride = 'auto',
   onToggleOrientation,
+  mobileZoom = 'fit',
+  onToggleMobileZoom,
 }) => {
   const [hoveredMove, setHoveredMove] = useState<MoveOption | null>(null);
   const [pendingMove, setPendingMove] = useState<MoveOption | null>(null);
@@ -105,6 +109,9 @@ export const UrBoard: React.FC<UrBoardProps> = ({
       : orientationOverride === 'horizontal'
       ? false
       : isMobileNarrow;
+
+  const isMobileFit = isMobileNarrow && mobileZoom === 'fit';
+  const isCompactVerticalFit = isMobileFit && isVertical;
 
   const canInteractNow = interactive && currentPlayer === activeControlPlayer;
 
@@ -163,7 +170,8 @@ export const UrBoard: React.FC<UrBoardProps> = ({
     dark: pieces.dark.filter((s) => s >= 15).length,
   };
 
-  // Top tray always aligns visually with top board row (gridRow 1); bottom tray with bottom board row (gridRow 3)
+  // Horizontal: top tray aligns with top board row (gridRow 1), bottom tray with bottom row (gridRow 3).
+  // Vertical: topPlayer aligns with LEFT column (col 1), bottomPlayer aligns with RIGHT column (col 3).
   const topPlayer: PlayerId = flipped ? 'light' : 'dark';
   const bottomPlayer: PlayerId = flipped ? 'dark' : 'light';
 
@@ -172,19 +180,110 @@ export const UrBoard: React.FC<UrBoardProps> = ({
   const hintFromKey = hintMove?.fromCoord ? coordKey(hintMove.fromCoord.row, hintMove.fromCoord.col) : null;
   const hintToKey = hintMove?.toCoord ? coordKey(hintMove.toCoord.row, hintMove.toCoord.col) : null;
 
-  const gridTemplateStyle = isVertical
-    ? {
-        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
-        aspectRatio: '3 / 8',
-        maxWidth: '286px',
-      }
+  const gridTemplateStyle: React.CSSProperties = isVertical
+    ? isCompactVerticalFit
+      ? {
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
+          aspectRatio: '3 / 8',
+          height: 'clamp(236px, calc(100dvh - 364px), 440px)',
+          width: 'auto',
+          maxWidth: '100%',
+        }
+      : {
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
+          aspectRatio: '3 / 8',
+          maxWidth: '286px',
+        }
     : {
         gridTemplateColumns: 'repeat(8, minmax(0, 1fr))',
         gridTemplateRows: 'repeat(3, minmax(0, 1fr))',
         aspectRatio: '8 / 3',
-        maxWidth: '780px',
+        maxWidth: isMobileFit ? '100%' : '780px',
       };
+
+  const renderDualVerticalTray = () => {
+    const renderHalf = (player: PlayerId, side: 'left' | 'right') => {
+      const waiting = waitingCount[player];
+      const scored = scoredCount[player];
+      const isActivePlayer = currentPlayer === player;
+      const isControlledSeat = player === activeControlPlayer;
+      const isEntryActive = canInteractNow && isControlledSeat && entryMove !== null;
+      const isEntryHinted = Boolean(hintMove?.isEntry && isEntryActive);
+      const singleBearOffMove =
+        canInteractNow && isControlledSeat && bearOffMoves.length === 1 ? bearOffMoves[0] : null;
+
+      return (
+        <div
+          className={`flex items-center justify-between gap-1.5 px-2 py-0.5 rounded-xl border transition-colors min-h-[36px] ${
+            isActivePlayer
+              ? 'bg-[#26201C] border-[#D4A446]/70'
+              : 'bg-[#1A1613] border-[#312A24]'
+          } ${side === 'right' ? 'flex-row' : 'flex-row'}`}
+        >
+          <button
+            type="button"
+            disabled={!isEntryActive}
+            onClick={() => isEntryActive && entryMove && handleMoveActivate(entryMove)}
+            className={`flex items-center gap-1.5 min-h-[32px] min-w-0 rounded-lg px-1 py-0.5 text-left transition-all ${
+              isEntryActive
+                ? isEntryHinted
+                  ? 'bg-[#D4A446]/25 ring-2 ring-[#ECC36B] cursor-pointer'
+                  : 'bg-[#D4A446]/15 ring-1 ring-[#D4A446] cursor-pointer'
+                : 'cursor-default'
+            }`}
+            aria-label={
+              isEntryActive
+                ? `Enter a piece onto square ${entryMove?.toStep}`
+                : `${playerLabels[player]} reserve: ${waiting} pieces waiting`
+            }
+          >
+            <div className={`w-5 h-5 shrink-0 ${isEntryActive ? 'animate-target-breathe' : ''}`}>
+              <GameTokenSVG player={player} highlighted={isEntryActive} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-[#EDE4D3] truncate leading-tight">
+                {playerLabels[player]}
+              </div>
+              <div className="text-[10px] font-mono tabular-nums text-[#B4A796] leading-tight">
+                {isEntryActive ? (
+                  <span className="text-[#ECC36B] font-semibold">
+                    {pendingMove?.isEntry ? 'Confirm →' : `Enter (${waiting})`}
+                  </span>
+                ) : (
+                  <span>In: {waiting}</span>
+                )}
+              </div>
+            </div>
+          </button>
+
+          {singleBearOffMove ? (
+            <button
+              type="button"
+              onClick={() => handleMoveActivate(singleBearOffMove)}
+              className="inline-flex items-center gap-0.5 min-h-[30px] px-2 py-0.5 rounded-lg bg-[#D4A446] text-[#14110F] text-[11px] font-semibold animate-target-breathe cursor-pointer shrink-0"
+            >
+              <span>Exit</span>
+              <ArrowRight className="w-3 h-3" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="font-mono tabular-nums text-[11px] text-[#B4A796] shrink-0">
+              <span className="text-[#EDE4D3] font-semibold">{scored}</span>
+              <span className="text-[#7D7265]">/{piecesPerPlayer}</span>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    return (
+      <div className="grid grid-cols-2 gap-1.5">
+        {renderHalf(topPlayer, 'left')}
+        {renderHalf(bottomPlayer, 'right')}
+      </div>
+    );
+  };
 
   const renderTrayBar = (player: PlayerId) => {
     const waiting = waitingCount[player];
@@ -193,14 +292,15 @@ export const UrBoard: React.FC<UrBoardProps> = ({
     const isControlledSeat = player === activeControlPlayer;
     const isEntryActive = canInteractNow && isControlledSeat && entryMove !== null;
     const isEntryHinted = Boolean(hintMove?.isEntry && isEntryActive);
-    // Only offer direct tray Exit shortcut when unambiguous (1 piece can bear off)
     const singleBearOffMove =
       canInteractNow && isControlledSeat && bearOffMoves.length === 1 ? bearOffMoves[0] : null;
     const hasMultipleBearOffs = canInteractNow && isControlledSeat && bearOffMoves.length > 1;
 
     return (
       <div
-        className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border transition-colors ${
+        className={`flex items-center justify-between gap-2 rounded-xl border transition-colors ${
+          isMobileFit ? 'px-2.5 py-1' : 'px-3 py-2'
+        } ${
           isActivePlayer
             ? 'bg-[#26201C] border-[#D4A446]/65'
             : 'bg-[#1A1613] border-[#312A24]'
@@ -212,7 +312,9 @@ export const UrBoard: React.FC<UrBoardProps> = ({
           onClick={() => isEntryActive && entryMove && handleMoveActivate(entryMove)}
           onMouseEnter={() => isEntryActive && entryMove && setHoveredMove(entryMove)}
           onMouseLeave={() => setHoveredMove(null)}
-          className={`flex items-center gap-2 min-h-[40px] rounded-lg px-2 py-1 text-left transition-all ${
+          className={`flex items-center gap-2 rounded-lg px-2 py-0.5 text-left transition-all ${
+            isMobileFit ? 'min-h-[34px]' : 'min-h-[40px]'
+          } ${
             isEntryActive
               ? isEntryHinted
                 ? 'bg-[#D4A446]/25 ring-2 ring-[#ECC36B] hover:bg-[#D4A446]/30 cursor-pointer'
@@ -232,7 +334,9 @@ export const UrBoard: React.FC<UrBoardProps> = ({
             {Array.from({ length: Math.min(waiting, piecesPerPlayer) }).map((_, i) => (
               <div
                 key={i}
-                className={`w-6 h-6 sm:w-7 sm:h-7 ${isEntryActive && i === 0 ? 'animate-target-breathe' : ''}`}
+                className={`${isMobileFit ? 'w-5 h-5' : 'w-6 h-6 sm:w-7 sm:h-7'} ${
+                  isEntryActive && i === 0 ? 'animate-target-breathe' : ''
+                }`}
               >
                 <GameTokenSVG player={player} highlighted={isEntryActive && i === 0} />
               </div>
@@ -254,7 +358,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               onClick={() => handleMoveActivate(singleBearOffMove)}
               onMouseEnter={() => setHoveredMove(singleBearOffMove)}
               onMouseLeave={() => setHoveredMove(null)}
-              className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg bg-[#D4A446] text-[#14110F] text-xs font-semibold hover:bg-[#ECC36B] transition-colors animate-target-breathe cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg bg-[#D4A446] text-[#14110F] text-xs font-semibold hover:bg-[#ECC36B] transition-colors animate-target-breathe cursor-pointer whitespace-nowrap"
             >
               <span>{pendingMove?.isBearOff ? 'Confirm Exit' : 'Exit'}</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -276,10 +380,14 @@ export const UrBoard: React.FC<UrBoardProps> = ({
   };
 
   return (
-    <div className="w-full flex flex-col gap-2.5 select-none">
-      {renderTrayBar(topPlayer)}
+    <div className={`w-full flex flex-col select-none ${isMobileFit ? 'gap-1.5' : 'gap-2.5'}`}>
+      {isCompactVerticalFit ? renderDualVerticalTray() : renderTrayBar(topPlayer)}
 
-      <div className="relative flex flex-col items-center justify-center rounded-2xl bg-[#181411] border border-[#3B322A] p-3 sm:p-5 overflow-hidden">
+      <div
+        className={`relative flex flex-col items-center justify-center rounded-2xl bg-[#181411] border border-[#3B322A] overflow-hidden ${
+          isMobileFit ? 'p-2' : 'p-3 sm:p-5'
+        }`}
+      >
         <img
           src="/images/ur-table-surface.webp"
           alt=""
@@ -292,48 +400,129 @@ export const UrBoard: React.FC<UrBoardProps> = ({
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/50 pointer-events-none" />
 
-        <div className="relative w-full flex items-center justify-between gap-2 mb-2">
-          {tapToConfirm && pendingMove ? (
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#26201C]/90 border border-[#D4A446]/60 text-xs text-[#F1EAE0]">
-              <span>
-                {pendingMove.isEntry
-                  ? `Enter onto square ${pendingMove.toStep}`
-                  : pendingMove.isBearOff
-                  ? `Exit piece from square ${pendingMove.fromStep}`
-                  : `Move ${pendingMove.fromStep} → ${pendingMove.toStep}`}
-              </span>
+        {isCompactVerticalFit ? (
+          <>
+            {isMobileNarrow && onToggleMobileZoom && (
               <button
                 type="button"
-                onClick={() => {
-                  const m = pendingMove;
-                  setPendingMove(null);
-                  onSelectMove(m);
-                }}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D4A446] text-[#14110F] font-semibold hover:bg-[#ECC36B] cursor-pointer"
+                onClick={onToggleMobileZoom}
+                aria-pressed={mobileZoom === 'fit'}
+                aria-label="Zoom in to larger board tiles"
+                className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[#14110F]/85 border-[#D4A446]/60 text-[#ECC36B]"
               >
-                <Check className="w-3 h-3" aria-hidden="true" />
-                <span>Confirm</span>
+                <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                <span>Zoom In</span>
               </button>
-            </div>
-          ) : (
-            <span />
-          )}
+            )}
+            {onToggleOrientation && (
+              <button
+                type="button"
+                onClick={onToggleOrientation}
+                aria-label="Switch board to horizontal layout"
+                className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#14110F]/85 border border-[#4A3F35] text-[11px] font-medium text-[#D6CBB9] hover:text-[#F1EAE0] hover:border-[#D4A446]/60 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RotateCw className="w-3 h-3" aria-hidden="true" />
+                <span>Horizontal</span>
+              </button>
+            )}
+            {tapToConfirm && pendingMove && (
+              <div className="relative z-20 mb-1.5 inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-[#26201C]/95 border border-[#D4A446]/60 text-[11px] text-[#F1EAE0]">
+                <span>
+                  {pendingMove.isEntry
+                    ? `Enter → ${pendingMove.toStep}`
+                    : pendingMove.isBearOff
+                    ? `Exit ${pendingMove.fromStep}`
+                    : `${pendingMove.fromStep} → ${pendingMove.toStep}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const m = pendingMove;
+                    setPendingMove(null);
+                    onSelectMove(m);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D4A446] text-[#14110F] font-semibold hover:bg-[#ECC36B] cursor-pointer"
+                >
+                  <Check className="w-3 h-3" aria-hidden="true" />
+                  <span>Confirm</span>
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className={`relative w-full flex items-center justify-between gap-2 ${isMobileFit ? 'mb-1.5' : 'mb-2'}`}>
+            {tapToConfirm && pendingMove ? (
+              <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-[#26201C]/90 border border-[#D4A446]/60 text-[11px] text-[#F1EAE0]">
+                <span>
+                  {pendingMove.isEntry
+                    ? `Enter → ${pendingMove.toStep}`
+                    : pendingMove.isBearOff
+                    ? `Exit ${pendingMove.fromStep}`
+                    : `${pendingMove.fromStep} → ${pendingMove.toStep}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const m = pendingMove;
+                    setPendingMove(null);
+                    onSelectMove(m);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D4A446] text-[#14110F] font-semibold hover:bg-[#ECC36B] cursor-pointer"
+                >
+                  <Check className="w-3 h-3" aria-hidden="true" />
+                  <span>Confirm</span>
+                </button>
+              </div>
+            ) : (
+              <span />
+            )}
 
-          {onToggleOrientation && (
-            <button
-              type="button"
-              onClick={onToggleOrientation}
-              aria-label={isVertical ? 'Switch board to horizontal layout' : 'Switch board to vertical layout'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#14110F]/75 border border-[#4A3F35] text-[11px] font-medium text-[#D6CBB9] hover:text-[#F1EAE0] hover:border-[#D4A446]/60 transition-colors cursor-pointer"
-            >
-              <RotateCw className="w-3 h-3" aria-hidden="true" />
-              <span>{isVertical ? 'Horizontal' : 'Vertical'}</span>
-            </button>
-          )}
-        </div>
+            <div className="flex items-center gap-1.5">
+              {isMobileNarrow && onToggleMobileZoom && (
+                <button
+                  type="button"
+                  onClick={onToggleMobileZoom}
+                  aria-pressed={mobileZoom === 'fit'}
+                  aria-label={mobileZoom === 'fit' ? 'Zoom in to larger board tiles' : 'Zoom out to fit full board on screen'}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    mobileZoom === 'fit'
+                      ? 'bg-[#D4A446]/15 border-[#D4A446]/60 text-[#ECC36B]'
+                      : 'bg-[#14110F]/75 border-[#4A3F35] text-[#D6CBB9] hover:text-[#F1EAE0]'
+                  }`}
+                >
+                  {mobileZoom === 'fit' ? (
+                    <>
+                      <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                      <span>Zoom In</span>
+                    </>
+                  ) : (
+                    <>
+                      <ZoomOut className="w-3 h-3" aria-hidden="true" />
+                      <span>Fit Screen</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              {onToggleOrientation && (
+                <button
+                  type="button"
+                  onClick={onToggleOrientation}
+                  aria-label={isVertical ? 'Switch board to horizontal layout' : 'Switch board to vertical layout'}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#14110F]/75 border border-[#4A3F35] text-[11px] font-medium text-[#D6CBB9] hover:text-[#F1EAE0] hover:border-[#D4A446]/60 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCw className="w-3 h-3" aria-hidden="true" />
+                  <span>{isVertical ? 'Horizontal' : 'Vertical'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         <div
-          className="relative w-full mx-auto grid gap-1.5 sm:gap-2"
+          className={`relative mx-auto grid ${isMobileFit ? 'gap-1' : 'gap-1.5 sm:gap-2'} ${
+            isCompactVerticalFit ? '' : 'w-full'
+          }`}
           style={gridTemplateStyle}
           role="group"
           aria-label="Royal Game of Ur 20-square board"
@@ -343,7 +532,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
             <>
               <div
                 style={{ gridColumn: '5 / span 2', gridRow: 1 }}
-                className="flex items-center justify-between px-1.5 text-[10px] tracking-wide text-[#B4A796]/65 font-mono pointer-events-none"
+                className="flex items-center justify-between px-1 text-[9px] sm:text-[10px] tracking-wide text-[#B4A796]/65 font-mono pointer-events-none"
                 aria-hidden="true"
               >
                 <span>← In</span>
@@ -351,7 +540,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               </div>
               <div
                 style={{ gridColumn: '5 / span 2', gridRow: 3 }}
-                className="flex items-center justify-between px-1.5 text-[10px] tracking-wide text-[#ECC36B]/80 font-mono pointer-events-none"
+                className="flex items-center justify-between px-1 text-[9px] sm:text-[10px] tracking-wide text-[#ECC36B]/80 font-mono pointer-events-none"
                 aria-hidden="true"
               >
                 <span>← In</span>
@@ -364,7 +553,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
             <>
               <div
                 style={{ gridColumn: 1, gridRow: '5 / span 2' }}
-                className="flex flex-col items-center justify-between py-1 text-[10px] text-[#B4A796]/60 font-mono pointer-events-none"
+                className="flex flex-col items-center justify-between py-0.5 text-[9px] sm:text-[10px] text-[#B4A796]/60 font-mono pointer-events-none"
                 aria-hidden="true"
               >
                 <span>↑ In</span>
@@ -372,7 +561,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               </div>
               <div
                 style={{ gridColumn: 3, gridRow: '5 / span 2' }}
-                className="flex flex-col items-center justify-between py-1 text-[10px] text-[#ECC36B]/80 font-mono pointer-events-none"
+                className="flex flex-col items-center justify-between py-0.5 text-[9px] sm:text-[10px] text-[#ECC36B]/80 font-mono pointer-events-none"
                 aria-hidden="true"
               >
                 <span>↑ In</span>
@@ -399,7 +588,6 @@ export const UrBoard: React.FC<UrBoardProps> = ({
             const isRecentEventHere =
               lastEvent?.coord && lastEvent.coord.row === tile.row && lastEvent.coord.col === tile.col;
 
-            // Align light (row 0) with bottom row when unflipped, and dark (row 2) with bottom row when flipped
             const visualRow = flipped ? tile.row : 2 - tile.row;
             const gridStyle = isVertical
               ? { gridColumn: visualRow + 1, gridRow: tile.col + 1 }
@@ -435,7 +623,9 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 }${moveToHere?.isCapture ? ', capture move' : ''}${
                   moveFromHere?.isBearOff ? ', exit board move' : ''
                 }${activeMove ? ', playable move' : ''}`}
-                className={`relative aspect-square rounded-lg p-[3px] sm:p-1 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECC36B] ${
+                className={`relative aspect-square rounded-md sm:rounded-lg transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECC36B] ${
+                  isMobileFit ? 'p-[2px]' : 'p-[3px] sm:p-1'
+                } ${
                   tile.isRosette
                     ? 'bg-[#E9DECA] shadow-[inset_0_0_0_2px_#B88B32,0_3px_8px_rgba(0,0,0,0.45)]'
                     : tile.isShared
@@ -459,22 +649,21 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               >
                 <TileInlaySVG motif={tile.motif} isShared={tile.isShared} />
 
-                {/* Subtle last-move origin marker so opponent/AI moves are immediately legible */}
                 {isLastFrom && (
                   <div
-                    className="absolute inset-1.5 rounded-md border-2 border-dashed border-[#D4A446]/70 pointer-events-none"
+                    className="absolute inset-1 rounded border-2 border-dashed border-[#D4A446]/70 pointer-events-none"
                     aria-hidden="true"
                   />
                 )}
 
                 {isPreviewed && (
-                  <div className="absolute inset-0 rounded-lg bg-[#D4A446]/35 pointer-events-none" />
+                  <div className="absolute inset-0 rounded-md sm:rounded-lg bg-[#D4A446]/35 pointer-events-none" />
                 )}
 
                 {isRecentEventHere && (lastEvent?.type === 'rosette' || lastEvent?.type === 'capture') && (
                   <div
                     key={lastEvent.timestamp}
-                    className={`absolute inset-0 rounded-lg border-[3px] animate-rosette-ring pointer-events-none ${
+                    className={`absolute inset-0 rounded-md sm:rounded-lg border-[3px] animate-rosette-ring pointer-events-none ${
                       lastEvent.type === 'capture' ? 'border-[#D45544]' : 'border-[#ECC36B]'
                     }`}
                   />
@@ -483,7 +672,9 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 {(moveToHere || isTargetHint) && !occupant && (
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <span
-                      className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-[#14110F] animate-target-breathe shadow-sm ${
+                      className={`${
+                        isMobileFit ? 'w-4 h-4' : 'w-5 h-5 sm:w-6 sm:h-6'
+                      } rounded-full border-2 border-[#14110F] animate-target-breathe shadow-sm ${
                         isHintSquare ? 'bg-[#ECC36B]' : 'bg-[#D4A446]/85'
                       }`}
                     />
@@ -491,19 +682,23 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 )}
 
                 {moveToHere?.isCapture && (
-                  <span className="absolute bottom-0.5 inset-x-0.5 z-20 rounded bg-[#B83B2C] text-[9px] sm:text-[10px] font-bold text-white leading-tight py-[1px] text-center pointer-events-none shadow">
+                  <span className="absolute bottom-0.5 inset-x-0.5 z-20 rounded bg-[#B83B2C] text-[8px] sm:text-[10px] font-bold text-white leading-tight py-[1px] text-center pointer-events-none shadow">
                     Take
                   </span>
                 )}
 
                 {moveFromHere?.isBearOff && (
-                  <span className="absolute bottom-0.5 inset-x-0.5 z-20 rounded bg-[#D4A446] text-[9px] sm:text-[10px] font-bold text-[#14110F] leading-tight py-[1px] text-center pointer-events-none shadow">
+                  <span className="absolute bottom-0.5 inset-x-0.5 z-20 rounded bg-[#D4A446] text-[8px] sm:text-[10px] font-bold text-[#14110F] leading-tight py-[1px] text-center pointer-events-none shadow">
                     Exit
                   </span>
                 )}
 
                 {pathNum !== undefined && (
-                  <span className="absolute top-0.5 left-0.5 z-10 w-4 h-4 sm:w-5 sm:h-5 rounded bg-[#14110F]/85 text-[#ECC36B] font-mono text-[9px] sm:text-[10px] font-semibold flex items-center justify-center pointer-events-none">
+                  <span
+                    className={`absolute top-0.5 left-0.5 z-10 rounded bg-[#14110F]/85 text-[#ECC36B] font-mono font-semibold flex items-center justify-center pointer-events-none ${
+                      isMobileFit ? 'w-3.5 h-3.5 text-[8px]' : 'w-4 h-4 sm:w-5 sm:h-5 text-[9px] sm:text-[10px]'
+                    }`}
+                  >
                     {pathNum}
                   </span>
                 )}
@@ -527,7 +722,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
         </div>
       </div>
 
-      {renderTrayBar(bottomPlayer)}
+      {!isCompactVerticalFit && renderTrayBar(bottomPlayer)}
     </div>
   );
 };

@@ -142,11 +142,14 @@ export interface StoredStats {
 
 export type FirstPlayerOption = 'human' | 'opponent' | 'random';
 
+export type MobileBoardZoom = 'fit' | 'large';
+
 export interface GameplayPreferences {
   humanSide: PlayerId;
   firstPlayer: FirstPlayerOption;
   autoPlaySingleMove: boolean;
   tapToConfirm: boolean;
+  mobileBoardZoom: MobileBoardZoom;
 }
 
 export type AppTab = 'play' | 'learn' | 'history' | 'rules' | 'stats';

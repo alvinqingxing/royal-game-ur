@@ -9,7 +9,7 @@ import {
   playVictorySound,
 } from '../game/audio';
 import { saveMatchResult } from '../game/storage';
-import { RulesConfig, StoredStats } from '../game/types';
+import { MobileBoardZoom, RulesConfig, StoredStats } from '../game/types';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import { TetrahedralDice } from './TetrahedralDice';
 import { UrBoard } from './UrBoard';
@@ -19,6 +19,8 @@ interface OnlinePlayViewProps {
   onOpenRules: () => void;
   initialRoomCode?: string | null;
   onOnlineMatchRecorded?: (stats: StoredStats) => void;
+  mobileZoom?: MobileBoardZoom;
+  onToggleMobileZoom?: () => void;
 }
 
 const EMOTES = ['Good luck!', 'Nice move!', 'Oh no!', 'Good game!'];
@@ -28,8 +30,23 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
   onOpenRules,
   initialRoomCode = null,
   onOnlineMatchRecorded,
+  mobileZoom = 'fit',
+  onToggleMobileZoom,
 }) => {
   const mp = useMultiplayer();
+  const [isMobileNarrow, setIsMobileNarrow] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobileNarrow(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  const isMobileFit = isMobileNarrow && mobileZoom === 'fit';
   const [displayName, setDisplayName] = useState(() => {
     try {
       return localStorage.getItem('ur_player_name_v1') || '';
@@ -283,7 +300,7 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-      <div className="lg:col-span-8 flex flex-col gap-3">
+      <div className={`lg:col-span-8 flex flex-col ${isMobileFit ? 'gap-1.5 sm:gap-3' : 'gap-3'}`}>
         {/* Room top info bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#B4A796]">
           <div className="flex items-center gap-2 flex-wrap">
@@ -424,62 +441,120 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
           onToggleOrientation={() =>
             setOrientation((o) => (o === 'horizontal' ? 'vertical' : 'horizontal'))
           }
+          mobileZoom={mobileZoom}
+          onToggleMobileZoom={onToggleMobileZoom}
         />
 
         {/* Dice & Action bar */}
-        <div className="rounded-2xl bg-[#1E1916] border border-[#362E27] p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3.5">
-          <div className="flex flex-col items-center sm:items-start gap-2 w-full sm:w-auto">
-            <TetrahedralDice
-              faces={room.diceFaces}
-              rolling={diceAnimating}
-              zeroCountsAsFour={room.rules.zeroCountsAsFour}
-              rawRoll={room.rawRoll}
-              effectiveRoll={room.effectiveRoll}
-            />
+        {isMobileFit ? (
+          <div className="rounded-xl bg-[#1E1916] border border-[#362E27] px-2.5 py-2 flex flex-col gap-1.5">
             <p
               role="status"
               aria-live="polite"
-              className="text-xs sm:text-sm text-[#D6CBB9] text-center sm:text-left"
+              className="text-[11px] text-[#D6CBB9] text-center leading-tight truncate"
             >
               {room.statusMessage}
             </p>
+            <div className="flex items-center justify-between gap-2">
+              <TetrahedralDice
+                faces={room.diceFaces}
+                rolling={diceAnimating}
+                zeroCountsAsFour={room.rules.zeroCountsAsFour}
+                rawRoll={room.rawRoll}
+                effectiveRoll={room.effectiveRoll}
+                compact
+              />
+              {room.phase === 'GAME_OVER' ? (
+                <button
+                  type="button"
+                  disabled={Boolean(myMeta?.wantsRematch)}
+                  onClick={mp.requestRematch}
+                  className="min-h-[42px] px-4 rounded-xl bg-[#D4A446] text-[#14110F] text-xs font-semibold hover:bg-[#ECC36B] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {myMeta?.wantsRematch ? 'Waiting...' : 'Rematch'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!canRoll}
+                  onClick={mp.rollDice}
+                  className={`min-h-[42px] px-4 rounded-xl inline-flex items-center justify-center gap-1.5 font-semibold text-xs whitespace-nowrap shrink-0 ${
+                    canRoll
+                      ? 'bg-[#D4A446] text-[#14110F] hover:bg-[#ECC36B] cursor-pointer'
+                      : 'bg-[#2A231E] text-[#8E8274] border border-[#3B322A] cursor-not-allowed'
+                  }`}
+                >
+                  <Dices className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {!mp.wsConnected
+                      ? 'Offline'
+                      : room.phase === 'WAITING'
+                      ? 'Waiting...'
+                      : !isMyTurn
+                      ? `${oppMeta?.name ?? 'Opp'}’s Turn`
+                      : room.phase === 'SELECT_MOVE'
+                      ? 'Move'
+                      : 'Roll Dice'}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
+        ) : (
+          <div className="rounded-2xl bg-[#1E1916] border border-[#362E27] p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3.5">
+            <div className="flex flex-col items-center sm:items-start gap-2 w-full sm:w-auto">
+              <TetrahedralDice
+                faces={room.diceFaces}
+                rolling={diceAnimating}
+                zeroCountsAsFour={room.rules.zeroCountsAsFour}
+                rawRoll={room.rawRoll}
+                effectiveRoll={room.effectiveRoll}
+              />
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs sm:text-sm text-[#D6CBB9] text-center sm:text-left"
+              >
+                {room.statusMessage}
+              </p>
+            </div>
 
-          {room.phase === 'GAME_OVER' ? (
-            <button
-              type="button"
-              disabled={Boolean(myMeta?.wantsRematch)}
-              onClick={mp.requestRematch}
-              className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-[#D4A446] text-[#14110F] text-sm font-semibold hover:bg-[#ECC36B] disabled:opacity-60 cursor-pointer whitespace-nowrap"
-            >
-              {myMeta?.wantsRematch ? 'Waiting for opponent...' : 'Request Rematch'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!canRoll}
-              onClick={mp.rollDice}
-              className={`w-full sm:w-auto min-h-[48px] px-6 rounded-xl inline-flex items-center justify-center gap-2 font-semibold text-sm whitespace-nowrap ${
-                canRoll
-                  ? 'bg-[#D4A446] text-[#14110F] hover:bg-[#ECC36B] cursor-pointer'
-                  : 'bg-[#2A231E] text-[#8E8274] border border-[#3B322A] cursor-not-allowed'
-              }`}
-            >
-              <Dices className="w-4 h-4" aria-hidden="true" />
-              <span>
-                {!mp.wsConnected
-                  ? 'Reconnecting...'
-                  : room.phase === 'WAITING'
-                  ? 'Waiting...'
-                  : !isMyTurn
-                  ? `${oppMeta?.name ?? 'Opponent'}’s Turn`
-                  : room.phase === 'SELECT_MOVE'
-                  ? 'Choose a Move'
-                  : 'Roll Dice'}
-              </span>
-            </button>
-          )}
-        </div>
+            {room.phase === 'GAME_OVER' ? (
+              <button
+                type="button"
+                disabled={Boolean(myMeta?.wantsRematch)}
+                onClick={mp.requestRematch}
+                className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-[#D4A446] text-[#14110F] text-sm font-semibold hover:bg-[#ECC36B] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              >
+                {myMeta?.wantsRematch ? 'Waiting for opponent...' : 'Request Rematch'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!canRoll}
+                onClick={mp.rollDice}
+                className={`w-full sm:w-auto min-h-[48px] px-6 rounded-xl inline-flex items-center justify-center gap-2 font-semibold text-sm whitespace-nowrap ${
+                  canRoll
+                    ? 'bg-[#D4A446] text-[#14110F] hover:bg-[#ECC36B] cursor-pointer'
+                    : 'bg-[#2A231E] text-[#8E8274] border border-[#3B322A] cursor-not-allowed'
+                }`}
+              >
+                <Dices className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {!mp.wsConnected
+                    ? 'Reconnecting...'
+                    : room.phase === 'WAITING'
+                    ? 'Waiting...'
+                    : !isMyTurn
+                    ? `${oppMeta?.name ?? 'Opponent'}’s Turn`
+                    : room.phase === 'SELECT_MOVE'
+                    ? 'Choose a Move'
+                    : 'Roll Dice'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Right sidebar: connection details, reactions, move log */}

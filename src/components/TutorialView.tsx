@@ -5,7 +5,7 @@ import { applyMoveToPieces, getLegalMoves } from '../game/engine';
 import { RULESET_PRESETS } from '../game/rulesets';
 import { markTutorialComplete } from '../game/storage';
 import { TUTORIAL_STEPS } from '../game/tutorials';
-import { MoveOption } from '../game/types';
+import { MobileBoardZoom, MoveOption } from '../game/types';
 import { UrBoard } from './UrBoard';
 
 interface TutorialViewProps {
@@ -25,6 +25,8 @@ export const TutorialView: React.FC<TutorialViewProps> = ({
   );
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [mobileZoom, setMobileZoom] = useState<MobileBoardZoom>('fit');
+  const [orientation, setOrientation] = useState<'auto' | 'horizontal' | 'vertical'>('auto');
   const [livePieces, setLivePieces] = useState(() => ({
     light: [...TUTORIAL_STEPS[0].pieces.light],
     dark: [...TUTORIAL_STEPS[0].pieces.dark],
@@ -146,6 +148,12 @@ export const TutorialView: React.FC<TutorialViewProps> = ({
             onSelectMove={handleSelectMove}
             showPathFor={step.showPathFor ?? null}
             highlightTargetStep={!completedMove ? (step.targetToStep ?? null) : null}
+            orientationOverride={orientation}
+            onToggleOrientation={() =>
+              setOrientation((cur) => (cur === 'horizontal' ? 'vertical' : 'horizontal'))
+            }
+            mobileZoom={mobileZoom}
+            onToggleMobileZoom={() => setMobileZoom((z) => (z === 'fit' ? 'large' : 'fit'))}
           />
         </div>
 

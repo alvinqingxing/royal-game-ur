@@ -20,12 +20,15 @@ export const TetrahedralDice: React.FC<TetrahedralDiceProps> = ({
   const isZeroPromoted = rawRoll === 0 && zeroCountsAsFour;
 
   return (
-    <div className="flex items-center justify-center gap-3">
-      <div className={`flex items-center ${compact ? 'gap-2' : 'gap-2.5 sm:gap-3'}`} aria-label={`Dice showing ${effectiveRoll ?? 'ready'}`}>
+    <div className={`flex items-center justify-center ${compact ? 'gap-2' : 'gap-3'}`}>
+      <div
+        className={`flex items-center ${compact ? 'gap-1.5' : 'gap-2.5 sm:gap-3'}`}
+        aria-label={`Dice showing ${effectiveRoll ?? 'ready'}`}
+      >
         {faces.map((marked, idx) => (
           <div
             key={idx}
-            className={`${compact ? 'w-9 h-9' : 'w-11 h-11 sm:w-12 sm:h-12'} relative ${
+            className={`${compact ? 'w-7 h-7 sm:w-9 sm:h-9' : 'w-11 h-11 sm:w-12 sm:h-12'} relative ${
               rolling ? 'animate-die-tumble' : ''
             }`}
             style={{ animationDelay: `${idx * 45}ms` }}
@@ -65,11 +68,19 @@ export const TetrahedralDice: React.FC<TetrahedralDiceProps> = ({
       </div>
 
       {/* Numeric total with tabular alignment */}
-      <div className="flex flex-col items-start min-w-[54px] pl-1 border-l border-[#3B322A]">
-        <span className="font-mono tabular-nums text-2xl sm:text-3xl font-semibold leading-none text-[#F1EAE0]">
+      <div
+        className={`flex flex-col items-start border-l border-[#3B322A] ${
+          compact ? 'min-w-[40px] pl-1.5' : 'min-w-[54px] pl-1'
+        }`}
+      >
+        <span
+          className={`font-mono tabular-nums font-semibold leading-none text-[#F1EAE0] ${
+            compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'
+          }`}
+        >
           {rolling ? '—' : effectiveRoll !== null ? effectiveRoll : '·'}
         </span>
-        <span className="text-[11px] text-[#B4A796] mt-0.5 whitespace-nowrap">
+        <span className={`${compact ? 'text-[10px]' : 'text-[11px]'} text-[#B4A796] mt-0.5 whitespace-nowrap`}>
           {rolling
             ? 'Rolling'
             : isZeroPromoted

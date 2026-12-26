@@ -224,6 +224,7 @@ function defaultPreferences(): GameplayPreferences {
     firstPlayer: 'human',
     autoPlaySingleMove: false,
     tapToConfirm: false,
+    mobileBoardZoom: 'fit',
   };
 }
 
@@ -238,6 +239,7 @@ export function loadPreferences(): GameplayPreferences {
         parsed.firstPlayer === 'opponent' || parsed.firstPlayer === 'random' ? parsed.firstPlayer : 'human',
       autoPlaySingleMove: Boolean(parsed.autoPlaySingleMove),
       tapToConfirm: Boolean(parsed.tapToConfirm),
+      mobileBoardZoom: parsed.mobileBoardZoom === 'large' ? 'large' : 'fit',
     };
   } catch {
     return defaultPreferences();
