@@ -36,6 +36,7 @@ interface UrBoardProps {
   onToggleOrientation?: () => void;
   mobileZoom?: MobileBoardZoom;
   onToggleMobileZoom?: () => void;
+  mobileFitAction?: React.ReactNode;
 }
 
 function getOccupant(
@@ -82,6 +83,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
   onToggleOrientation,
   mobileZoom = 'fit',
   onToggleMobileZoom,
+  mobileFitAction,
 }) => {
   const [hoveredMove, setHoveredMove] = useState<MoveOption | null>(null);
   const [pendingMove, setPendingMove] = useState<MoveOption | null>(null);
@@ -560,6 +562,8 @@ export const UrBoard: React.FC<UrBoardProps> = ({
           )}
 
           <div className="flex items-center gap-1.5">
+            {isMobileFit && !(tapToConfirm && pendingMove) && mobileFitAction}
+
             {isMobileNarrow && onToggleMobileZoom && mobileZoom !== 'fit' && (
               <button
                 type="button"

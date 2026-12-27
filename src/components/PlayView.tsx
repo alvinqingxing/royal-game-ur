@@ -26,6 +26,7 @@ import {
 import { useLocalGame } from '../hooks/useLocalGame';
 import { ModalDialog } from './ModalDialog';
 import { OnlinePlayView } from './OnlinePlayView';
+import { PWAInstallButton } from './PWAInstallButton';
 import { TetrahedralDice } from './TetrahedralDice';
 import { UrBoard } from './UrBoard';
 
@@ -393,6 +394,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
               }
               mobileZoom={mobileZoom}
               onToggleMobileZoom={onToggleMobileZoom}
+              mobileFitAction={<PWAInstallButton variant="boardBar" showMobileFallback />}
             />
 
             {/* Dice roller & thumb-zone CTA */}

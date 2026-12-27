@@ -152,7 +152,7 @@ export default function App() {
             </nav>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <PWAInstallButton compact />
+              <PWAInstallButton compact showMobileFallback={isMobileNarrow} />
               <button
                 type="button"
                 onClick={handleHeaderAction}

@@ -11,6 +11,7 @@ import {
 import { saveMatchResult } from '../game/storage';
 import { MobileBoardZoom, RulesConfig, StoredStats } from '../game/types';
 import { useMultiplayer } from '../hooks/useMultiplayer';
+import { PWAInstallButton } from './PWAInstallButton';
 import { TetrahedralDice } from './TetrahedralDice';
 import { UrBoard } from './UrBoard';
 
@@ -451,6 +452,7 @@ export const OnlinePlayView: React.FC<OnlinePlayViewProps> = ({
           }
           mobileZoom={mobileZoom}
           onToggleMobileZoom={onToggleMobileZoom}
+          mobileFitAction={<PWAInstallButton variant="boardBar" showMobileFallback />}
         />
 
         {/* Dice & Action bar */}
