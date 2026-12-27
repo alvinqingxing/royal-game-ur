@@ -186,7 +186,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
           gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
           aspectRatio: '3 / 8',
-          width: 'clamp(108px, calc((100dvh - 196px) * 3 / 8), min(100%, 240px))',
+          width: 'clamp(108px, calc((100dvh - 196px) * 3 / 8), min(calc(100cqi - 100px), 240px))',
         }
       : {
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -200,6 +200,129 @@ export const UrBoard: React.FC<UrBoardProps> = ({
         aspectRatio: '8 / 3',
         maxWidth: isMobileFit ? '100%' : '780px',
       };
+
+  const renderSideTokenRail = (player: PlayerId, side: 'left' | 'right') => {
+    const waiting = Math.min(waitingCount[player], piecesPerPlayer);
+    const scored = Math.min(scoredCount[player], piecesPerPlayer);
+    const isControlledSeat = player === activeControlPlayer;
+    const isEntryActive = canInteractNow && isControlledSeat && entryMove !== null;
+    const isEntryHinted = Boolean(hintMove?.isEntry && isEntryActive);
+    const isEntryPending = Boolean(pendingMove?.isEntry && isEntryActive);
+    const singleBearOffMove =
+      canInteractNow && isControlledSeat && bearOffMoves.length === 1 ? bearOffMoves[0] : null;
+    const isExitPending = Boolean(pendingMove?.isBearOff && singleBearOffMove);
+
+    const tokenSizeStyle: React.CSSProperties = {
+      width: 'min(100%, clamp(22px, 5.8cqh, 30px))',
+    };
+
+    const exitSpacingClass =
+      scored <= 4 ? 'gap-0.5' : scored === 5 ? '-space-y-1' : '-space-y-2';
+
+    return (
+      <div
+        className="relative h-full w-full grid gap-1"
+        style={{
+          gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
+          containerType: 'size',
+        }}
+        data-side-rail={side}
+      >
+        {/* Entrance tokens: aligned beside Rows 1-4 right above "↑ In" */}
+        <div
+          style={{ gridRow: '1 / 5' }}
+          className="flex flex-col justify-end items-center min-h-0"
+        >
+          <button
+            type="button"
+            disabled={!isEntryActive}
+            onClick={() => isEntryActive && entryMove && handleMoveActivate(entryMove)}
+            onMouseEnter={() => isEntryActive && entryMove && setHoveredMove(entryMove)}
+            onMouseLeave={() => setHoveredMove(null)}
+            onFocus={() => isEntryActive && entryMove && setHoveredMove(entryMove)}
+            onBlur={() => setHoveredMove(null)}
+            aria-label={
+              isEntryActive
+                ? `Enter a ${playerLabels[player]} piece onto square ${entryMove?.toStep}`
+                : `${playerLabels[player]} entrance reserve: ${waiting} of ${piecesPerPlayer} tokens waiting`
+            }
+            className={`w-full min-h-[36px] flex flex-col justify-end items-center gap-0.5 py-1 px-0.5 rounded-xl transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECC36B] ${
+              isEntryActive
+                ? isEntryPending || isEntryHinted
+                  ? 'bg-[#D4A446]/20 ring-2 ring-[#ECC36B] cursor-pointer'
+                  : 'bg-[#D4A446]/12 ring-1 ring-[#D4A446]/80 hover:bg-[#D4A446]/20 cursor-pointer'
+                : 'cursor-default'
+            }`}
+          >
+            {Array.from({ length: waiting }).map((_, idx) => {
+              const isLeadToken = idx === waiting - 1;
+              return (
+                <div
+                  key={`${player}-wait-${idx}`}
+                  style={tokenSizeStyle}
+                  className={`aspect-square shrink-0 ${
+                    isEntryActive && isLeadToken ? 'animate-target-breathe' : ''
+                  }`}
+                >
+                  <GameTokenSVG
+                    player={player}
+                    highlighted={isEntryActive && isLeadToken}
+                  />
+                </div>
+              );
+            })}
+          </button>
+        </div>
+
+        {/* Exit tokens: aligned beside Rows 6-8 right next to "↑ Exit" */}
+        <div
+          style={{ gridRow: '6 / 9' }}
+          className="flex flex-col justify-start items-center min-h-0 pt-1"
+        >
+          <button
+            type="button"
+            disabled={!singleBearOffMove}
+            onClick={() => singleBearOffMove && handleMoveActivate(singleBearOffMove)}
+            onMouseEnter={() => singleBearOffMove && setHoveredMove(singleBearOffMove)}
+            onMouseLeave={() => setHoveredMove(null)}
+            onFocus={() => singleBearOffMove && setHoveredMove(singleBearOffMove)}
+            onBlur={() => setHoveredMove(null)}
+            aria-label={
+              singleBearOffMove
+                ? `Exit ${playerLabels[player]} piece from square ${singleBearOffMove.fromStep}`
+                : `${playerLabels[player]} exited tokens: ${scored} of ${piecesPerPlayer}`
+            }
+            className={`w-full min-h-[36px] flex flex-col justify-start items-center py-1 px-0.5 rounded-xl transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECC36B] ${
+              singleBearOffMove
+                ? isExitPending
+                  ? 'bg-[#D4A446]/25 ring-2 ring-[#ECC36B] cursor-pointer'
+                  : 'bg-[#D4A446]/15 ring-1 ring-[#D4A446] hover:bg-[#D4A446]/25 cursor-pointer'
+                : 'cursor-default'
+            }`}
+          >
+            {singleBearOffMove && (
+              <span className="mb-1 px-1.5 py-0.5 rounded bg-[#D4A446] text-[#14110F] text-[9px] font-bold leading-none animate-target-breathe whitespace-nowrap">
+                {isExitPending ? 'OK' : 'Exit'}
+              </span>
+            )}
+            {scored > 0 && (
+              <div className={`w-full flex flex-col items-center ${exitSpacingClass}`}>
+                {Array.from({ length: scored }).map((_, idx) => (
+                  <div
+                    key={`${player}-exit-${idx}`}
+                    style={tokenSizeStyle}
+                    className="aspect-square shrink-0 animate-token-arrive"
+                  >
+                    <GameTokenSVG player={player} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const renderDualVerticalTray = () => {
     const renderHalf = (player: PlayerId, side: 'left' | 'right') => {
@@ -465,9 +588,19 @@ export const UrBoard: React.FC<UrBoardProps> = ({
         </div>
 
         <div
-          className={`relative mx-auto grid ${isMobileFit ? 'gap-1' : 'gap-1.5 sm:gap-2'} ${
-            isCompactVerticalFit ? '' : 'w-full'
-          }`}
+          className={
+            isCompactVerticalFit
+              ? 'relative w-full grid grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-stretch gap-1.5'
+              : 'relative w-full'
+          }
+          style={isCompactVerticalFit ? { containerType: 'inline-size' } : undefined}
+        >
+          {isCompactVerticalFit && renderSideTokenRail(topPlayer, 'left')}
+
+          <div
+            className={`relative mx-auto grid ${isMobileFit ? 'gap-1' : 'gap-1.5 sm:gap-2'} ${
+              isCompactVerticalFit ? '' : 'w-full'
+            }`}
           style={gridTemplateStyle}
           role="group"
           aria-label="Royal Game of Ur 20-square board"
@@ -664,6 +797,9 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               </button>
             );
           })}
+          </div>
+
+          {isCompactVerticalFit && renderSideTokenRail(bottomPlayer, 'right')}
         </div>
       </div>
 
