@@ -681,7 +681,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
               pendingMove && activeMove && moveKey(pendingMove) === moveKey(activeMove),
             );
             const isCaptureTarget = Boolean(moveToHere?.isCapture);
-            const hasWhiteNimbus = Boolean(
+            const hasLegalNimbus = Boolean(
               isPendingSelected || moveToHere || isTargetHint || isHintSquare,
             );
             const isStrongNimbus = Boolean(isPendingSelected || isHintSquare);
@@ -713,7 +713,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 className={`relative aspect-square rounded-md sm:rounded-lg transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECC36B] ${
                   isMobileFit ? 'p-[2px]' : 'p-[3px] sm:p-1'
                 } ${
-                  isStrongNimbus ? 'z-10' : hasWhiteNimbus ? 'z-[5]' : ''
+                  isStrongNimbus ? 'z-10' : hasLegalNimbus ? 'z-[5]' : ''
                 } ${
                   tile.isRosette
                     ? 'bg-[#E9DECA] shadow-[inset_0_0_0_2px_#B88B32,0_3px_8px_rgba(0,0,0,0.45)]'
@@ -729,7 +729,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                       : 'brightness-105'
                     : isCaptureTarget
                     ? 'ring-2 sm:ring-[3px] ring-[#B83B2C]'
-                    : hasWhiteNimbus
+                    : hasLegalNimbus
                     ? ''
                     : moveFromHere
                     ? 'ring-2 ring-[#1E4D8C]/85'
@@ -738,7 +738,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                     : ''
                 }`}
               >
-                {hasWhiteNimbus && (
+                {hasLegalNimbus && (
                   <span
                     className={`absolute inset-0 rounded-[inherit] pointer-events-none ${
                       isCaptureTarget
@@ -761,7 +761,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 )}
 
                 {isPreviewed && (
-                  <div className="absolute inset-0 rounded-md sm:rounded-lg bg-white/30 pointer-events-none" />
+                  <div className="absolute inset-0 rounded-md sm:rounded-lg bg-[#2DD4BF]/28 pointer-events-none" />
                 )}
 
                 {isRecentEventHere && (lastEvent?.type === 'rosette' || lastEvent?.type === 'capture') && (
@@ -780,8 +780,8 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                         isMobileFit ? 'w-4 h-4' : 'w-5 h-5 sm:w-6 sm:h-6'
                       } rounded-full border-2 border-[#14110F]/85 animate-target-breathe ${
                         isHintSquare
-                          ? 'bg-white shadow-[0_0_12px_rgba(255,255,255,1)]'
-                          : 'bg-white/95 shadow-[0_0_8px_rgba(255,255,255,0.9)]'
+                          ? 'bg-[#5EEAD4] shadow-[0_0_12px_rgba(94,234,212,1)]'
+                          : 'bg-[#2DD4BF] shadow-[0_0_10px_rgba(45,212,191,0.9)]'
                       }`}
                     />
                   </div>

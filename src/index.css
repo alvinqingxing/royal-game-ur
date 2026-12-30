@@ -16,6 +16,8 @@
   --color-carnelian-bright: #d45544;
   --color-gold: #d4a446;
   --color-gold-bright: #ecc36b;
+  --color-turquoise: #14b8a6;
+  --color-turquoise-bright: #2dd4bf;
 }
 
 @layer base {
@@ -137,7 +139,7 @@
 @keyframes nimbus-pulse {
   0%,
   100% {
-    opacity: 0.78;
+    opacity: 0.82;
   }
   50% {
     opacity: 1;
@@ -164,53 +166,53 @@
   animation: sheet-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Luminous white nimbus glow around legal destination squares */
+/* Luminous turquoise (Sumerian faience cyan) nimbus glow around legal destination squares */
 .legal-nimbus {
   box-shadow:
-    inset 0 0 6px rgba(255, 255, 255, 0.42),
-    0 0 0 1.5px rgba(255, 255, 255, 0.92),
-    0 0 10px 2px rgba(255, 255, 255, 0.72),
-    0 0 18px 4px rgba(248, 245, 238, 0.42);
+    inset 0 0 7px rgba(45, 212, 191, 0.38),
+    0 0 0 2px #2dd4bf,
+    0 0 12px 2px rgba(45, 212, 191, 0.75),
+    0 0 22px 4px rgba(20, 184, 166, 0.45);
   animation: nimbus-pulse 1.8s ease-in-out infinite;
 }
 
 .legal-nimbus-strong {
   box-shadow:
-    inset 0 0 8px rgba(255, 255, 255, 0.55),
-    0 0 0 2.5px #ffffff,
-    0 0 14px 3px rgba(255, 255, 255, 0.88),
-    0 0 24px 5px rgba(255, 255, 255, 0.52);
+    inset 0 0 10px rgba(94, 234, 212, 0.5),
+    0 0 0 2.5px #5eead4,
+    0 0 16px 3px rgba(45, 212, 191, 0.92),
+    0 0 28px 6px rgba(20, 184, 166, 0.55);
   animation: nimbus-pulse 1.4s ease-in-out infinite;
 }
 
 .legal-nimbus-capture {
   box-shadow:
-    0 0 10px 2px rgba(255, 255, 255, 0.72),
-    0 0 18px 4px rgba(248, 245, 238, 0.42);
+    0 0 12px 2.5px rgba(45, 212, 191, 0.78),
+    0 0 22px 4px rgba(20, 184, 166, 0.45);
   animation: nimbus-pulse 1.8s ease-in-out infinite;
 }
 
 @media (max-width: 767px) {
   .legal-nimbus {
     box-shadow:
-      inset 0 0 5px rgba(255, 255, 255, 0.4),
-      0 0 0 1.5px rgba(255, 255, 255, 0.92),
-      0 0 7px 1.5px rgba(255, 255, 255, 0.72),
-      0 0 13px 2.5px rgba(248, 245, 238, 0.4);
+      inset 0 0 5px rgba(45, 212, 191, 0.35),
+      0 0 0 2px #2dd4bf,
+      0 0 8px 1.5px rgba(45, 212, 191, 0.75),
+      0 0 14px 3px rgba(20, 184, 166, 0.42);
   }
 
   .legal-nimbus-strong {
     box-shadow:
-      inset 0 0 6px rgba(255, 255, 255, 0.5),
-      0 0 0 2px #ffffff,
-      0 0 10px 2px rgba(255, 255, 255, 0.88),
-      0 0 17px 3.5px rgba(255, 255, 255, 0.5);
+      inset 0 0 7px rgba(94, 234, 212, 0.48),
+      0 0 0 2.5px #5eead4,
+      0 0 11px 2px rgba(45, 212, 191, 0.9),
+      0 0 18px 3.5px rgba(20, 184, 166, 0.52);
   }
 
   .legal-nimbus-capture {
     box-shadow:
-      0 0 7px 1.5px rgba(255, 255, 255, 0.72),
-      0 0 13px 2.5px rgba(248, 245, 238, 0.4);
+      0 0 8px 1.5px rgba(45, 212, 191, 0.76),
+      0 0 14px 3px rgba(20, 184, 166, 0.42);
   }
 }
 
