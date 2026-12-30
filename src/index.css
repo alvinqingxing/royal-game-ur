@@ -134,6 +134,16 @@
   }
 }
 
+@keyframes nimbus-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .animate-die-tumble {
   animation: die-tumble 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -154,13 +164,72 @@
   animation: sheet-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Luminous white nimbus glow around legal destination squares */
+.legal-nimbus {
+  box-shadow:
+    inset 0 0 6px rgba(255, 255, 255, 0.42),
+    0 0 0 1.5px rgba(255, 255, 255, 0.92),
+    0 0 10px 2px rgba(255, 255, 255, 0.72),
+    0 0 18px 4px rgba(248, 245, 238, 0.42);
+  animation: nimbus-pulse 1.8s ease-in-out infinite;
+}
+
+.legal-nimbus-strong {
+  box-shadow:
+    inset 0 0 8px rgba(255, 255, 255, 0.55),
+    0 0 0 2.5px #ffffff,
+    0 0 14px 3px rgba(255, 255, 255, 0.88),
+    0 0 24px 5px rgba(255, 255, 255, 0.52);
+  animation: nimbus-pulse 1.4s ease-in-out infinite;
+}
+
+.legal-nimbus-capture {
+  box-shadow:
+    0 0 10px 2px rgba(255, 255, 255, 0.72),
+    0 0 18px 4px rgba(248, 245, 238, 0.42);
+  animation: nimbus-pulse 1.8s ease-in-out infinite;
+}
+
+@media (max-width: 767px) {
+  .legal-nimbus {
+    box-shadow:
+      inset 0 0 5px rgba(255, 255, 255, 0.4),
+      0 0 0 1.5px rgba(255, 255, 255, 0.92),
+      0 0 7px 1.5px rgba(255, 255, 255, 0.72),
+      0 0 13px 2.5px rgba(248, 245, 238, 0.4);
+  }
+
+  .legal-nimbus-strong {
+    box-shadow:
+      inset 0 0 6px rgba(255, 255, 255, 0.5),
+      0 0 0 2px #ffffff,
+      0 0 10px 2px rgba(255, 255, 255, 0.88),
+      0 0 17px 3.5px rgba(255, 255, 255, 0.5);
+  }
+
+  .legal-nimbus-capture {
+    box-shadow:
+      0 0 7px 1.5px rgba(255, 255, 255, 0.72),
+      0 0 13px 2.5px rgba(248, 245, 238, 0.4);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-die-tumble,
   .animate-token-arrive,
   .animate-rosette-ring,
   .animate-target-breathe,
-  .animate-sheet-up {
+  .animate-sheet-up,
+  .legal-nimbus,
+  .legal-nimbus-strong,
+  .legal-nimbus-capture {
     animation: none !important;
+  }
+
+  .legal-nimbus,
+  .legal-nimbus-strong,
+  .legal-nimbus-capture {
+    opacity: 1;
   }
 }
 

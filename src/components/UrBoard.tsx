@@ -680,6 +680,11 @@ export const UrBoard: React.FC<UrBoardProps> = ({
             const isPendingSelected = Boolean(
               pendingMove && activeMove && moveKey(pendingMove) === moveKey(activeMove),
             );
+            const isCaptureTarget = Boolean(moveToHere?.isCapture);
+            const hasWhiteNimbus = Boolean(
+              isPendingSelected || moveToHere || isTargetHint || isHintSquare,
+            );
+            const isStrongNimbus = Boolean(isPendingSelected || isHintSquare);
 
             const stepForActive =
               PLAYER_PATHS[activeControlPlayer].findIndex(
@@ -708,6 +713,8 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 className={`relative aspect-square rounded-md sm:rounded-lg transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECC36B] ${
                   isMobileFit ? 'p-[2px]' : 'p-[3px] sm:p-1'
                 } ${
+                  isStrongNimbus ? 'z-10' : hasWhiteNimbus ? 'z-[5]' : ''
+                } ${
                   tile.isRosette
                     ? 'bg-[#E9DECA] shadow-[inset_0_0_0_2px_#B88B32,0_3px_8px_rgba(0,0,0,0.45)]'
                     : tile.isShared
@@ -717,11 +724,13 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                   clickable ? 'cursor-pointer hover:brightness-105 active:scale-[0.96]' : 'cursor-default'
                 } ${
                   isPendingSelected
-                    ? 'ring-[3px] ring-[#ECC36B] brightness-105'
-                    : moveToHere?.isCapture
+                    ? isCaptureTarget
+                      ? 'ring-2 sm:ring-[3px] ring-[#B83B2C] brightness-105'
+                      : 'brightness-105'
+                    : isCaptureTarget
                     ? 'ring-2 sm:ring-[3px] ring-[#B83B2C]'
-                    : moveToHere || isTargetHint || isHintSquare
-                    ? 'ring-2 sm:ring-[3px] ring-[#D4A446]'
+                    : hasWhiteNimbus
+                    ? ''
                     : moveFromHere
                     ? 'ring-2 ring-[#1E4D8C]/85'
                     : isLastTo
@@ -729,6 +738,19 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                     : ''
                 }`}
               >
+                {hasWhiteNimbus && (
+                  <span
+                    className={`absolute inset-0 rounded-[inherit] pointer-events-none ${
+                      isCaptureTarget
+                        ? 'legal-nimbus-capture'
+                        : isStrongNimbus
+                        ? 'legal-nimbus-strong'
+                        : 'legal-nimbus'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+
                 <TileInlaySVG motif={tile.motif} isShared={tile.isShared} />
 
                 {isLastFrom && (
@@ -739,7 +761,7 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                 )}
 
                 {isPreviewed && (
-                  <div className="absolute inset-0 rounded-md sm:rounded-lg bg-[#D4A446]/35 pointer-events-none" />
+                  <div className="absolute inset-0 rounded-md sm:rounded-lg bg-white/30 pointer-events-none" />
                 )}
 
                 {isRecentEventHere && (lastEvent?.type === 'rosette' || lastEvent?.type === 'capture') && (
@@ -756,8 +778,10 @@ export const UrBoard: React.FC<UrBoardProps> = ({
                     <span
                       className={`${
                         isMobileFit ? 'w-4 h-4' : 'w-5 h-5 sm:w-6 sm:h-6'
-                      } rounded-full border-2 border-[#14110F] animate-target-breathe shadow-sm ${
-                        isHintSquare ? 'bg-[#ECC36B]' : 'bg-[#D4A446]/85'
+                      } rounded-full border-2 border-[#14110F]/85 animate-target-breathe ${
+                        isHintSquare
+                          ? 'bg-white shadow-[0_0_12px_rgba(255,255,255,1)]'
+                          : 'bg-white/95 shadow-[0_0_8px_rgba(255,255,255,0.9)]'
                       }`}
                     />
                   </div>
